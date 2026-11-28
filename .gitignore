@@ -1,15 +1,64 @@
-﻿/vendor/
+﻿
+# ==============================
+# Environment and secrets
+# ==============================
+.env
+.env.*
+!.env.example
+/auth.json
+/storage/*.key
+
+# ==============================
+# Dependencies
+# ==============================
+/vendor/
+/node_modules/
 /composer.phar
-/logs/*
-!/logs/.htaccess
-/storage/*
-!/storage/.htaccess
-/uploads/*
-!/uploads/.gitkeep
-/.env
-/.env.*
-!/.env.example
+
+# ==============================
+# Laravel generated files
+# ==============================
+/public/build
+/public/hot
+/public/storage
+/storage/pail
+/database/*.sqlite
+/database/*.sqlite-*
+
+# ==============================
+# Testing
+# ==============================
+.phpunit.result.cache
+/.phpunit.cache
+
+# ==============================
+# MiniPOS legacy local data
+# ==============================
+/logs/
+/uploads/
+/legacy/logs/
+/legacy/uploads/
+/legacy/storage/
+/legacy/vendor/
+/legacy/composer.phar
+/thanhvien/*/storage/
+/legacy/thanhvien/*/storage/
+
+# ==============================
+# IDE and development tools
+# ==============================
+/.fleet
+/.idea
+/.nova
+/.vscode
+/.zed
+.phpactor.json
+Homestead.json
+Homestead.yaml
+
+# ==============================
+# Logs and operating system
+# ==============================
 *.log
 .DS_Store
 Thumbs.db
-/thanhvien/*/storage/*
