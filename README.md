@@ -1,3 +1,62 @@
+# ĐỒ ÁN CUỐI KỲ – LTW01
+
+## Thông tin đồ án
+
+- **Mã đề tài:** LTW01
+- **Tên đề tài:** Website bán sách và văn phòng phẩm cho sinh viên
+- **Nhóm:** 05
+- **Học phần:** Thiết kế và Lập trình web
+- **Học kỳ:** 1, năm học 2026–2027
+- **Trường:** Trường Đại học Sư phạm – Đại học Đà Nẵng
+- **Phiên bản kế thừa:** btn7
+- **Framework dự kiến:** Laravel
+- **Cơ sở dữ liệu:** MySQL/MariaDB
+- **Trạng thái:** Đang phát triển
+
+## Mục tiêu đồ án
+
+Phát triển website bán sách, giáo trình và văn phòng phẩm phục vụ sinh viên trên nền tảng kế thừa các bài tập nhóm từ TH1 đến TH7. Chuyển đổi kiến trúc PHP thuần sang Laravel MVC, hoàn thiện các chức năng theo đề tài LTW01 và triển khai website trên máy chủ thật.
+
+## Bảng phân công chức năng
+
+| Thành viên | MSSV | GitHub | Chức năng chính phụ trách | Đóng góp dự kiến |
+|---|---|---|---|---|
+| Thới Đinh Thị Thanh Lũy (Nhóm trưởng) | 3120224092 | Thluy1402 | Trang chủ, danh sách sản phẩm, tìm kiếm không dấu, lọc theo danh mục, học phần, khoảng giá, sắp xếp, phân trang, REST API sản phẩm; điều phối thiết kế CSDL. | 25% |
+| Nguyễn Võ Khánh Linh | 3120224086 | linnvk2006 | Giỏ hàng, đặt hàng, phương thức nhận hàng, áp dụng mã giảm giá, transaction, kiểm soát tồn kho, lịch sử đơn hàng, kiểm tra quyền sở hữu và quản lý trạng thái đơn hàng. | 25% |
+| Đoàn Thùy Thảo Trâm | 3120224149 | thaotramm | Đăng ký, đăng nhập, đăng xuất, đổi mật khẩu, thông tin cá nhân, đánh giá sản phẩm từ khách hàng đã mua, điểm đánh giá trung bình, sản phẩm liên quan và liên hệ hỗ trợ. | 25% |
+| Trần Xuân Sang | 3120224122 | SGTr1108 | Phân quyền quản trị, CRUD sản phẩm, danh mục, học phần, mã giảm giá, dashboard doanh thu, sản phẩm bán chạy, cảnh báo tồn kho; điều phối triển khai website. | 25% |
+
+Tỷ lệ đóng góp trên là dự kiến và sẽ được cập nhật theo kết quả thực tế, lịch sử commit và sự thống nhất của các thành viên.
+
+## Trách nhiệm chung
+
+- Chuyển đổi dự án sang Laravel MVC.
+- Xây dựng migration và seeder cho các bảng thuộc chức năng phụ trách.
+- Kiểm tra dữ liệu đầu vào, phân quyền và bảo mật.
+- Kiểm thử chức năng và kiểm thử bảo mật.
+- Kiểm tra responsive, W3C Validator và Lighthouse.
+- Hoàn thiện báo cáo, video demo và chuẩn bị vấn đáp.
+- Mỗi thành viên thực hiện commit bằng tài khoản GitHub cá nhân.
+
+## Quy trình làm việc với Git
+
+- Giữ nguyên các tag btn4, btn5, btn6 và btn7.
+- Nhánh main lưu phiên bản đã tích hợp.
+- Nhánh feature/laravel dùng để chuyển đổi sang framework.
+- Mỗi chức năng phát triển trên nhánh feature/ tương ứng.
+- Mỗi lỗi được xử lý trên nhánh fix/ tương ứng.
+- Kiểm tra trước khi hợp nhất vào main.
+- Giữ lại các nhánh phục vụ việc đánh giá đồ án.
+
+## Triển khai
+
+- URL triển khai: Chưa triển khai.
+- Video YouTube: Chưa thực hiện.
+
+---
+
+> Nội dung bên dưới là tài liệu của phiên bản MiniPOS tại mốc TH7, được giữ lại trong quá trình chuyển đổi sang đồ án LTW01.
+
 # MiniPos - Quản lý bán hàng thông minh
 
 Website MiniPos là bài tập nhóm của học phần Thiết kế và Lập trình web. Dự án viết bằng PHP phía máy chủ (từ Bài tập nhóm số 4 và 5); ở Bài tập nhóm số 6, dữ liệu được chuyển sang MySQL/MariaDB và truy cập bằng PDO.
