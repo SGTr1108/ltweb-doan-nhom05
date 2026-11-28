@@ -9,8 +9,10 @@
 - **Học kỳ:** 1, năm học 2026–2027
 - **Trường:** Trường Đại học Sư phạm – Đại học Đà Nẵng
 - **Phiên bản kế thừa:** btn7
-- **Framework dự kiến:** Laravel
-- **Cơ sở dữ liệu:** MySQL/MariaDB
+- **Framework:** Laravel 12
+- **Phiên bản Laravel hiện tại:** 12.74.0
+- **Cơ sở dữ liệu chính thức:** MySQL/MariaDB
+- **Cơ sở dữ liệu kiểm thử nền tảng:** SQLite
 - **Trạng thái:** Đang phát triển
 
 ## Mục tiêu đồ án
@@ -52,6 +54,149 @@ Tỷ lệ đóng góp trên là dự kiến và sẽ được cập nhật theo 
 
 - URL triển khai: Chưa triển khai.
 - Video YouTube: Chưa thực hiện.
+
+## Công nghệ sử dụng
+
+- Backend: PHP 8.2+, Laravel 12, kiến trúc MVC.
+- Frontend: Blade, HTML5, CSS3, Bootstrap 5, JavaScript.
+- Cơ sở dữ liệu chính thức: MySQL/MariaDB.
+- Cơ sở dữ liệu kiểm thử nền tảng: SQLite.
+- Quản lý thư viện PHP: Composer 2.
+- Kiểm thử: PHPUnit, Laravel Testing.
+- Quản lý mã nguồn: Git và GitHub.
+- Công nghệ dự kiến tích hợp: Fetch API, REST JSON API, Chart.js.
+
+## Yêu cầu môi trường
+
+- PHP 8.2 trở lên.
+- Composer 2.
+- Git.
+- MySQL/MariaDB cho giai đoạn phát triển nghiệp vụ.
+- PHP extensions: PDO, PDO SQLite, PDO MySQL, OpenSSL, Mbstring, Ctype, DOM, XML, Fileinfo, Tokenizer, cURL và Zip.
+
+## Hướng dẫn cài đặt bộ khung Laravel
+
+### 1. Clone repository
+
+```bash
+git clone https://github.com/SGTr1108/ltweb-doan-nhom05.git
+cd ltweb-doan-nhom05
+git switch feature/laravel
+```
+
+Trong giai đoạn chuyển đổi framework, sử dụng nhánh `feature/laravel`. Sau khi nhánh này được hợp nhất, sử dụng nhánh `main`.
+
+### 2. Cài đặt thư viện
+
+```bash
+composer install
+```
+
+### 3. Tạo tệp cấu hình môi trường
+
+Trên Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Trên Linux/macOS:
+
+```bash
+cp .env.example .env
+```
+
+### 4. Tạo khóa ứng dụng
+
+```bash
+php artisan key:generate
+```
+
+### 5. Khởi tạo cơ sở dữ liệu kiểm thử SQLite
+
+Đảm bảo cấu hình trong `.env`:
+
+```dotenv
+DB_CONNECTION=sqlite
+```
+
+Trên Windows PowerShell:
+
+```powershell
+if (-not (Test-Path database/database.sqlite)) {
+    New-Item -ItemType File -Path database/database.sqlite
+}
+```
+
+Trên Linux/macOS:
+
+```bash
+touch database/database.sqlite
+```
+
+Thực hiện migration:
+
+```bash
+php artisan migrate
+```
+
+SQLite chỉ được sử dụng để kiểm tra bộ khung Laravel trong giai đoạn tích hợp. Cơ sở dữ liệu nghiệp vụ LTW01 sẽ được xây dựng bằng MySQL/MariaDB.
+
+### 6. Khởi động ứng dụng
+
+```bash
+php artisan serve --host=127.0.0.1 --port=8000
+```
+
+Truy cập:
+
+- Trang chủ: http://127.0.0.1:8000
+- Health Check: http://127.0.0.1:8000/up
+
+### 7. Chạy kiểm thử
+
+```bash
+php artisan test
+```
+
+## Cấu trúc mã nguồn
+
+| Thư mục | Chức năng |
+|---|---|
+| `app/` | Controller, Model và logic ứng dụng |
+| `bootstrap/` | Khởi tạo ứng dụng Laravel |
+| `config/` | Cấu hình hệ thống |
+| `database/` | Migration, Seeder và Factory |
+| `public/` | Điểm truy cập công khai và tài nguyên tĩnh |
+| `resources/` | Blade View, CSS và JavaScript |
+| `routes/` | Khai báo các tuyến đường |
+| `storage/` | Nhật ký, cache và dữ liệu lưu trữ |
+| `tests/` | Unit Test và Feature Test |
+| `legacy/` | Mã nguồn MiniPOS kế thừa từ TH7, dùng để tham khảo trong quá trình chuyển đổi |
+| `thanhvien/` | Thông tin và sản phẩm thực hành của các thành viên |
+
+## Kết quả kiểm thử bộ khung Laravel
+
+| Nội dung kiểm thử | Kết quả |
+|---|---|
+| Cài đặt 112 thư viện Composer | Thành công |
+| Kiểm tra yêu cầu môi trường | Pass |
+| Migration mặc định | 3/3 |
+| Unit Test và Feature Test mặc định | 2/2 Pass |
+| HTTP trang chủ | 200 |
+| HTTP Health Check | 200 |
+
+Các kết quả trên chỉ phản ánh khả năng hoạt động của bộ khung Laravel, chưa phải kết quả kiểm thử chức năng nghiệp vụ LTW01.
+
+## Lưu ý bảo mật
+
+- Không commit tệp `.env`, APP_KEY, mật khẩu hoặc khóa bí mật.
+- Không commit thư mục `vendor/`, `node_modules/`, cơ sở dữ liệu SQLite cục bộ và các tệp sinh tự động.
+- Mỗi thành viên sử dụng tệp `.env` riêng.
+- Chỉ sử dụng thư mục `public/` làm Document Root khi triển khai.
+- Không truy cập trực tiếp thư mục `legacy/` qua máy chủ web.
+- Thiết lập `APP_DEBUG=false` khi triển khai môi trường production.
+- Giữ nguyên tag `btn7` để đối chiếu phiên bản MiniPOS trước khi chuyển đổi framework.
 
 ---
 
