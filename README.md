@@ -52,6 +52,7 @@ Tỷ lệ đóng góp trên là dự kiến và sẽ được cập nhật theo 
 
 ## Triển khai
 
+- Hướng dẫn chạy trên XAMPP (Apache + MySQL): xem [docs/TRIEN-KHAI-XAMPP.md](docs/TRIEN-KHAI-XAMPP.md).
 - URL triển khai: Chưa triển khai.
 - Video YouTube: Chưa thực hiện.
 

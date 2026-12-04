@@ -36,6 +36,7 @@
 # ==============================
 /logs/
 /uploads/
+/public/uploads/
 /legacy/logs/
 /legacy/uploads/
 /legacy/storage/

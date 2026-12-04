@@ -1,0 +1,50 @@
+@baseUrl = http://127.0.0.1:8000
+
+### 1. Kiểm thử FR92 - Từ chối khi chưa đăng nhập (Kỳ vọng: 401 Unauthorized)
+POST {{baseUrl}}/api/products/1/reviews
+Accept: application/json
+Content-Type: application/json
+
+{
+    "rating": 5,
+    "comment": "Thử gửi đánh giá khi chưa đăng nhập"
+}
+
+### 2. Đăng nhập lấy Cookie phiên làm việc (Tài khoản sinh viên)
+# @name loginRequest
+POST {{baseUrl}}/api/login
+Accept: application/json
+Content-Type: application/x-www-form-urlencoded
+
+email=sinhvien@ltw01.vn&password=matkhau123
+
+
+### 3. Kiểm thử FR92 - Dữ liệu số sao không hợp lệ 6 sao (Kỳ vọng: 422 Unprocessable Entity)
+POST {{baseUrl}}/api/products/1/reviews
+Accept: application/json
+Content-Type: application/json
+
+{
+    "rating": 6,
+    "comment": "Số sao vượt quá 5"
+}
+
+### 4. Kiểm thử FR92 - Chưa mua sản phẩm hoặc đơn chưa hoàn tất (Kỳ vọng: 403 Forbidden)
+POST {{baseUrl}}/api/products/2/reviews
+Accept: application/json
+Content-Type: application/json
+
+{
+    "rating": 4,
+    "comment": "Chưa mua sản phẩm này"
+}
+
+### 5. Kiểm thử FR92 - Đánh giá hợp lệ đơn đã hoàn tất (Kỳ vọng: 201 Created)
+POST {{baseUrl}}/api/products/1/reviews
+Accept: application/json
+Content-Type: application/json
+
+{
+    "rating": 5,
+    "comment": "Giáo trình in rõ nét, giao hàng ký túc xá rất nhanh!"
+}
