@@ -1,126 +1,495 @@
 # ĐỒ ÁN CUỐI KỲ – LTW01
 
-## Thông tin đồ án
+## Website bán sách và văn phòng phẩm cho sinh viên
 
-- **Mã đề tài:** LTW01
-- **Tên đề tài:** Website bán sách và văn phòng phẩm cho sinh viên
-- **Nhóm:** 05
-- **Học phần:** Thiết kế và Lập trình web
-- **Học kỳ:** 1, năm học 2026–2027
-- **Trường:** Trường Đại học Sư phạm – Đại học Đà Nẵng
-- **Phiên bản kế thừa:** btn7
-- **Framework:** Laravel 12
-- **Phiên bản Laravel hiện tại:** 12.74.0
-- **Cơ sở dữ liệu chính thức:** MySQL/MariaDB
-- **Cơ sở dữ liệu kiểm thử nền tảng:** SQLite
-- **Trạng thái:** Đang phát triển
+## 1. Thông tin đồ án
 
-## Mục tiêu đồ án
+| Nội dung | Thông tin |
+|---|---|
+| Mã đề tài | LTW01 |
+| Nhóm | 05 |
+| Học phần | Thiết kế và Lập trình web |
+| Học kỳ | 1, năm học 2026–2027 |
+| Trường | Trường Đại học Sư phạm – Đại học Đà Nẵng |
+| Phiên bản kế thừa | btn7 |
+| Framework | Laravel 12 |
+| Phiên bản Laravel đã kiểm tra | 12.74.0 |
+| Cơ sở dữ liệu nghiệp vụ | MariaDB |
+| Phiên bản tài liệu thiết kế | V2 |
+| Trạng thái | Đang phát triển nền tảng chung |
 
-Phát triển website bán sách, giáo trình và văn phòng phẩm phục vụ sinh viên trên nền tảng kế thừa các bài tập nhóm từ TH1 đến TH7. Chuyển đổi kiến trúc PHP thuần sang Laravel MVC, hoàn thiện các chức năng theo đề tài LTW01 và triển khai website trên máy chủ thật.
+## 2. Giới thiệu và mục tiêu
 
-## Bảng phân công chức năng
+Xây dựng website bán sách, giáo trình, tài liệu tham khảo
+và văn phòng phẩm phục vụ sinh viên.
 
-| Thành viên | MSSV | GitHub | Chức năng chính phụ trách | Đóng góp dự kiến |
+Đồ án kế thừa kết quả các bài thực hành TH1–TH7,
+chuyển đổi từ PHP thuần sang Laravel MVC, tổ chức
+mã nguồn theo hướng dễ bảo trì, bảo mật và mở rộng.
+
+Mục tiêu:
+
+- Đáp ứng yêu cầu chung và yêu cầu riêng của đề tài LTW01.
+- Hỗ trợ sinh viên tìm kiếm sách theo danh mục và học phần.
+- Quản lý giỏ hàng, đặt hàng, thanh toán và giao hàng.
+- Kiểm soát tồn kho và mã giảm giá bằng transaction.
+- Hỗ trợ đánh giá sản phẩm từ khách hàng đã mua.
+- Cung cấp công cụ quản trị và thống kê doanh thu.
+- Triển khai website trên máy chủ thật sử dụng HTTPS.
+
+## 3. Phạm vi đề tài
+
+### 3.1. Phạm vi triển khai
+
+- Danh mục sách và văn phòng phẩm.
+- Tìm kiếm tiếng Việt không phân biệt dấu và hoa thường.
+- Bộ lọc, sắp xếp và phân trang.
+- Quản lý học phần và sách theo quan hệ nhiều-nhiều.
+- Đăng ký, đăng nhập và quản lý tài khoản.
+- Giỏ hàng khách và giỏ hàng thành viên.
+- Mã giảm giá phần trăm và số tiền cố định.
+- Đặt hàng và quản lý vòng đời đơn hàng.
+- Nhận hàng tại quầy, giao tại KTX và ngoài KTX.
+- Thanh toán tiền mặt và MoMo Sandbox.
+- Đối soát giao dịch và hoàn tiền.
+- Đánh giá sản phẩm và liên hệ hỗ trợ.
+- Quản trị dữ liệu, tồn kho và thống kê.
+- REST JSON API và Fetch API.
+
+### 3.2. Ngoài phạm vi
+
+- Ứng dụng di động riêng.
+- Chatbot.
+- Quản lý nhiều chi nhánh.
+- Chương trình tích điểm thành viên.
+- Gợi ý sản phẩm thường mua cùng.
+- Xuất hóa đơn PDF.
+- Vai trò Staff riêng.
+- Nhiều ảnh cho một sản phẩm.
+- Chức năng mua ngay riêng biệt.
+
+## 4. Đối tượng sử dụng
+
+| Vai trò | Quyền hạn chính |
+|---|---|
+| Guest | Xem, tìm kiếm sản phẩm, giỏ hàng khách, đăng ký, đăng nhập và liên hệ |
+| Customer | Quản lý tài khoản, giỏ hàng, đặt hàng, thanh toán, theo dõi đơn và đánh giá |
+| Admin | Quản trị sản phẩm, danh mục, học phần, mã giảm giá, đơn hàng, giao hàng, giao dịch và thống kê |
+
+Phân quyền và quyền sở hữu dữ liệu phải được kiểm tra
+ở phía máy chủ. Admin không thực hiện mua hàng, đánh giá hoặc gửi liên hệ trong vai trò Admin.
+
+## 5. Chức năng và quy tắc nghiệp vụ chính
+
+### 5.1. Sản phẩm
+
+- Mỗi sản phẩm thuộc một danh mục.
+- Một sách có thể liên kết với nhiều học phần.
+- Một học phần có thể liên kết với nhiều sách.
+- Sản phẩm hết hàng không được đặt mua.
+- Hiển thị điểm đánh giá trung bình và số lượt đánh giá.
+
+### 5.2. Giỏ hàng và mã giảm giá
+
+- Hỗ trợ giỏ hàng khách bằng session.
+- Hợp nhất giỏ hàng khi khách đăng nhập.
+- Mỗi đơn được áp dụng tối đa hai mã giảm giá:
+  một mã phần trăm và một mã cố định.
+- Áp dụng giảm phần trăm trước, giảm cố định sau; không giảm vào phí giao hàng.
+- Kiểm tra lại giá, tồn kho, điều kiện và lượt sử dụng mã
+  trong transaction đặt hàng.
+- Không tin tưởng tổng tiền do trình duyệt gửi lên.
+
+### 5.3. Đặt hàng
+
+Các trạng thái đơn hàng:
+
+- cho_xac_nhan
+- dang_chuan_bi
+- san_sang
+- dang_giao
+- hoan_tat
+- da_huy
+
+Chỉ cho phép chuyển trạng thái hợp lệ theo nghiệp vụ.
+
+Việc tạo đơn, lưu chi tiết, trừ tồn kho và ghi nhận
+mã giảm giá phải được thực hiện nhất quán.
+
+Không hoàn tồn kho nhiều lần cho cùng một nghiệp vụ. Đơn đã giao đi chỉ hoàn kho sau khi xác nhận hàng thực tế trả về.
+
+### 5.4. Nhận hàng và giao hàng
+
+| Hình thức | Cách tính phí |
+|---|---|
+| Nhận tại quầy | 0 đồng |
+| Giao tại KTX | Theo cấu hình từng khu |
+| Giao ngoài KTX | Theo khoảng cách đường đi |
+
+Cấu hình dự kiến cho giao ngoài KTX:
+
+- Phí cơ bản: 5.000 đồng.
+- Đơn giá: 3.000 đồng/km.
+- Phí tối thiểu: 10.000 đồng.
+- Khoảng cách tối đa: 10 km.
+
+Công thức:
+
+Phi giao hang = max(10000, 5000 + 3000 * khoang_cach_km)
+
+Khoảng cách và phí phải được xác minh ở phía máy chủ.
+Thông tin giao hàng được lưu tại thời điểm đặt hàng.
+
+### 5.5. Thanh toán
+
+- Thanh toán tiền mặt.
+- Thanh toán trực tuyến qua MoMo Sandbox.
+- Đơn tổng tiền bằng 0 không gọi MoMo; trạng thái `khong_can_thanh_toan`.
+- Trạng thái thanh toán độc lập với trạng thái đơn hàng.
+- Xác minh chữ ký, số tiền và mã giao dịch.
+- Không xem URL return là bằng chứng thanh toán thành công.
+- Xử lý IPN có tính idempotent.
+- Đơn chờ thanh toán có thời hạn dự kiến 15 phút.
+- Xác minh trạng thái giao dịch trước khi hủy đơn hết hạn.
+- Hoàn tiền và đối soát theo kết quả từ cổng thanh toán.
+
+### 5.6. Đánh giá
+
+- Chỉ Customer có đơn hàng hoàn tất chứa sản phẩm
+  mới đủ điều kiện đánh giá.
+- Điểm đánh giá từ 1 đến 5 sao.
+- Mỗi khách hàng chỉ có một đánh giá cho mỗi sản phẩm.
+- Khách hàng được chỉnh sửa đánh giá của chính mình.
+
+### 5.7. Quản trị và thống kê
+
+- CRUD danh mục, sản phẩm, học phần và mã giảm giá.
+- Quản lý khu KTX và cấu hình phí giao hàng.
+- Quản lý đơn hàng và giao dịch.
+- Thống kê doanh thu theo ngày, tháng và khoảng thời gian.
+- Thống kê sản phẩm bán chạy.
+- Cảnh báo sản phẩm có tồn kho không vượt ngưỡng mặc định 5.
+- Ghi nhận doanh thu theo thời điểm đơn hoàn tất,
+  với điều kiện đã thanh toán hợp lệ hoặc không cần thanh toán; tổng tiền sau giảm bao gồm phí giao hàng, không đếm trùng giao dịch.
+- Hiển thị thời gian theo múi giờ Việt Nam.
+
+## 6. Công nghệ sử dụng
+
+| Thành phần | Công nghệ |
+|---|---|
+| Backend | PHP 8.2+, Laravel 12 |
+| Kiến trúc | MVC, Service, FormRequest, Policy |
+| ORM | Eloquent |
+| Database | MariaDB, InnoDB, utf8mb4 |
+| Frontend | Blade, HTML5, CSS3, Bootstrap 5 |
+| Icons | Bootstrap Icons |
+| Font chữ | Be Vietnam Pro |
+| JavaScript | Fetch API |
+| Build | Vite |
+| Biểu đồ | Chart.js |
+| Thanh toán | MoMo Sandbox |
+| Bản đồ và định tuyến dự kiến | Leaflet, OpenStreetMap, OpenRouteService |
+| Kiểm thử | PHPUnit, Laravel Testing |
+| Quản lý thư viện | Composer, npm |
+| Quản lý mã nguồn | Git, GitHub |
+
+Bootstrap, Chart.js, dịch vụ định tuyến và MoMo là
+các thành phần dự kiến tích hợp, chưa được xác nhận
+hoạt động tại thời điểm cập nhật tài liệu V2.
+
+## 7. Kiến trúc hệ thống
+
+Luồng xử lý chính:
+
+Request -> Route -> Middleware -> FormRequest (nếu áp dụng)
+-> Controller action -> Service -> Model -> Database
+
+Policy được áp dụng tại điểm kiểm tra quyền phù hợp.
+
+Nguyên tắc:
+
+- Controller điều phối yêu cầu.
+- FormRequest kiểm tra dữ liệu đầu vào.
+- Policy và Middleware kiểm tra quyền.
+- Service xử lý nghiệp vụ.
+- Model quản lý dữ liệu và quan hệ.
+- Resource chuẩn hóa phản hồi API.
+- Blade hiển thị giao diện, không truy vấn CSDL trực tiếp.
+- Enum quản lý trạng thái nghiệp vụ.
+
+### Cấu trúc mã nguồn định hướng
+
+    app/
+        Enums/
+        Exceptions/
+        Http/
+            Controllers/
+                Admin/
+                Api/
+                Auth/
+            Middleware/
+            Requests/
+            Resources/
+        Models/
+        Policies/
+        Services/
+        Jobs/
+        Console/
+        Providers/
+    config/
+    database/
+        migrations/
+        seeders/
+        factories/
+    resources/
+        views/
+        css/
+        js/
+    routes/
+    storage/
+    public/
+    tests/
+        Unit/
+        Feature/
+        Integration/
+    docs/
+    legacy/
+    thanhvien/
+
+Cấu trúc trên là định hướng triển khai V2,
+không phải toàn bộ thư mục đã được tạo.
+
+## 8. Thiết kế cơ sở dữ liệu
+
+Tên CSDL dự kiến:
+
+    ltw01_student_bookstore
+
+Thiết kế gồm 21 bảng nghiệp vụ,
+không tính các bảng kỹ thuật của Laravel.
+
+| STT | Bảng | Chức năng |
+|---:|---|---|
+| 1 | users | Tài khoản |
+| 2 | dia_chi | Địa chỉ khách hàng |
+| 3 | danh_muc | Danh mục sản phẩm |
+| 4 | san_pham | Sản phẩm |
+| 5 | hoc_phan | Học phần |
+| 6 | san_pham_hoc_phan | Liên kết sản phẩm và học phần |
+| 7 | gio_hang | Giỏ hàng |
+| 8 | chi_tiet_gio_hang | Chi tiết giỏ hàng |
+| 9 | ma_giam_gia | Mã giảm giá |
+| 10 | su_dung_ma | Lượt sử dụng mã |
+| 11 | don_hang_ma_giam_gia | Mã áp dụng cho đơn |
+| 12 | don_hang | Đơn hàng |
+| 13 | chi_tiet_don | Chi tiết đơn hàng |
+| 14 | lich_su_trang_thai_don | Lịch sử trạng thái |
+| 15 | bien_dong_ton_kho | Nhật ký tồn kho |
+| 16 | khu_ky_tuc_xa | Khu ký túc xá |
+| 17 | cau_hinh_giao_hang | Cấu hình giao hàng |
+| 18 | giao_dich_thanh_toan | Giao dịch thanh toán |
+| 19 | hoan_tien | Hoàn tiền |
+| 20 | danh_gia | Đánh giá |
+| 21 | lien_he | Liên hệ |
+
+Nguyên tắc thiết kế:
+
+- Hướng tới chuẩn hóa 3NF.
+- Sử dụng PK, FK, UNIQUE, CHECK và index phù hợp.
+- Quản lý tiền theo đơn vị VND.
+- Sử dụng transaction cho nghiệp vụ quan trọng.
+- Lưu dữ liệu lịch sử cần thiết tại thời điểm giao dịch.
+- Lưu thời gian theo UTC, hiển thị theo giờ Việt Nam.
+- Xây dựng migration và seeder có thể tái lập.
+
+Các ràng buộc chi tiết sẽ được kiểm tra và hoàn thiện
+trong giai đoạn xây dựng CSDL.
+
+## 9. Thành viên và phân công V2
+
+| Thành viên | MSSV | GitHub | Phân hệ phụ trách | Đóng góp dự kiến |
 |---|---|---|---|---|
-| Thới Đinh Thị Thanh Lũy (Nhóm trưởng) | 3120224092 | Thluy1402 | Trang chủ, danh sách sản phẩm, tìm kiếm không dấu, lọc theo danh mục, học phần, khoảng giá, sắp xếp, phân trang, REST API sản phẩm; điều phối thiết kế CSDL. | 25% |
-| Nguyễn Võ Khánh Linh | 3120224086 | linnvk2006 | Giỏ hàng, đặt hàng, phương thức nhận hàng, áp dụng mã giảm giá, transaction, kiểm soát tồn kho, lịch sử đơn hàng, kiểm tra quyền sở hữu và quản lý trạng thái đơn hàng. | 25% |
-| Đoàn Thùy Thảo Trâm | 3120224149 | thaotramm | Đăng ký, đăng nhập, đăng xuất, đổi mật khẩu, thông tin cá nhân, đánh giá sản phẩm từ khách hàng đã mua, điểm đánh giá trung bình, sản phẩm liên quan và liên hệ hỗ trợ. | 25% |
-| Trần Xuân Sang | 3120224122 | SGTr1108 | Phân quyền quản trị, CRUD sản phẩm, danh mục, học phần, mã giảm giá, dashboard doanh thu, sản phẩm bán chạy, cảnh báo tồn kho; điều phối triển khai website. | 25% |
+| Thới Đinh Thị Thanh Lũy (Nhóm trưởng) | 3120224092 | Thluy1402 | Điều phối kỹ thuật, trang chủ, danh sách sản phẩm, tìm kiếm, lọc, REST API sản phẩm, MoMo, đối soát và hoàn tiền | 25% |
+| Nguyễn Võ Khánh Linh | 3120224086 | linnvk2006 | Giỏ hàng, mã giảm giá, đặt hàng, transaction, tồn kho, lịch sử đơn, hủy đơn, thanh toán tiền mặt và API giỏ hàng | 25% |
+| Đoàn Thùy Thảo Trâm | 3120224149 | thaotramm | Auth, tài khoản, địa chỉ, chi tiết sản phẩm, sản phẩm liên quan, đánh giá, liên hệ, thông tin nhận hàng và tính phí giao hàng | 25% |
+| Trần Xuân Sang | 3120224122 | SGTr1108 | Admin CRUD, quản trị đơn hàng, cấu hình giao hàng, quản lý giao dịch, dashboard, thống kê, bảo mật và triển khai | 25% |
 
-Tỷ lệ đóng góp trên là dự kiến và sẽ được cập nhật theo kết quả thực tế, lịch sử commit và sự thống nhất của các thành viên.
+### Phân bổ yêu cầu chức năng
 
-## Trách nhiệm chung
+| Thành viên | Mã FR phụ trách | Số lượng |
+|---|---|---:|
+| Lũy | FR07–FR16, FR56–FR65, FR89–FR90, FR94 | 23 |
+| Linh | FR24–FR41, FR47–FR55, FR91, FR95 | 29 |
+| Trâm | FR01–FR06, FR17–FR23, FR42–FR46, FR92, FR96 | 20 |
+| Sang | FR66–FR88, FR93 | 24 |
+| Tổng cộng | FR01–FR96 | 96 |
 
-- Chuyển đổi dự án sang Laravel MVC.
-- Xây dựng migration và seeder cho các bảng thuộc chức năng phụ trách.
-- Kiểm tra dữ liệu đầu vào, phân quyền và bảo mật.
-- Kiểm thử chức năng và kiểm thử bảo mật.
-- Kiểm tra responsive, W3C Validator và Lighthouse.
-- Hoàn thiện báo cáo, video demo và chuẩn bị vấn đáp.
-- Mỗi thành viên thực hiện commit bằng tài khoản GitHub cá nhân.
+Mỗi thành viên có 20 nhiệm vụ cá nhân theo kế hoạch V2.
 
-## Quy trình làm việc với Git
+Tỷ lệ đóng góp chính thức được xác định theo kết quả
+thực tế, lịch sử Git và sự thống nhất có xác nhận
+của các thành viên.
+
+## 10. Trách nhiệm chung
+
+- Thống nhất phân tích và thiết kế.
+- Xây dựng nền tảng Laravel dùng chung.
+- Thống nhất migration, model, enum và seeder.
+- Thống nhất giao diện và hợp đồng tích hợp.
+- Kiểm tra validation, phân quyền và bảo mật.
+- Kiểm thử chức năng, tích hợp và hồi quy.
+- Kiểm tra responsive, W3C và Lighthouse.
+- Review Pull Request của thành viên.
+- Hoàn thiện báo cáo, video, triển khai và vấn đáp.
+
+## 11. Quy trình làm việc với Git
+
+Repository:
+
+https://github.com/SGTr1108/ltweb-doan-nhom05
+
+### Quy ước nhánh
+
+| Nhánh | Mục đích |
+|---|---|
+| main | Phiên bản đã tích hợp |
+| feature/laravel | Lịch sử chuyển đổi framework |
+| docs/ltw01-v2 | Cập nhật tài liệu V2 |
+| feature/foundation | Xây dựng nền tảng chung |
+| feature/* | Phát triển chức năng |
+| fix/* | Sửa lỗi |
+
+### Nguyên tắc
 
 - Giữ nguyên các tag btn4, btn5, btn6 và btn7.
-- Nhánh main lưu phiên bản đã tích hợp.
-- Nhánh feature/laravel dùng để chuyển đổi sang framework.
-- Mỗi chức năng phát triển trên nhánh feature/ tương ứng.
-- Mỗi lỗi được xử lý trên nhánh fix/ tương ứng.
-- Kiểm tra trước khi hợp nhất vào main.
-- Giữ lại các nhánh phục vụ việc đánh giá đồ án.
+- Không chỉnh sửa trực tiếp main.
+- Mỗi thành viên commit bằng tài khoản cá nhân.
+- Commit rõ nội dung và phạm vi thay đổi.
+- Tạo Pull Request và review trước khi merge.
+- Không force push hoặc xóa nhánh của thành viên.
+- Giữ lại các nhánh phục vụ đánh giá.
+- Đồng bộ nền tảng chung trước khi phát triển chức năng.
 
-## Triển khai
+### Kế thừa mã nguồn hiện có
 
-- URL triển khai: Chưa triển khai.
-- Video YouTube: Chưa thực hiện.
+Bảo toàn các nhánh:
 
-## Công nghệ sử dụng
+- feature/quan-tri-sang
+- feature/auth-review-tram
+- linh-tv-nhat-ky
 
-- Backend: PHP 8.2+, Laravel 12, kiến trúc MVC.
-- Frontend: Blade, HTML5, CSS3, Bootstrap 5, JavaScript.
-- Cơ sở dữ liệu chính thức: MySQL/MariaDB.
-- Cơ sở dữ liệu kiểm thử nền tảng: SQLite.
-- Quản lý thư viện PHP: Composer 2.
-- Kiểm thử: PHPUnit, Laravel Testing.
-- Quản lý mã nguồn: Git và GitHub.
-- Công nghệ dự kiến tích hợp: Fetch API, REST JSON API, Chart.js.
+Mã nguồn hiện có được rà soát và tái sử dụng có chọn lọc
+theo thiết kế V2.
 
-## Yêu cầu môi trường
+Không hợp nhất trực tiếp khi chưa xử lý khác biệt CSDL,
+kiến trúc, phân quyền, CSRF và hợp đồng tích hợp.
 
-- PHP 8.2 trở lên.
+## 12. Lộ trình triển khai
+
+| Giai đoạn | Nội dung | Trạng thái |
+|---|---|---|
+| 1 | Rà soát TH1–TH7 | Hoàn thành |
+| 2 | Xác định đề tài và README V1 | Hoàn thành |
+| 3 | Chuyển đổi Laravel | Hoàn thành |
+| 4 | Phân tích và thiết kế V2 | Hoàn thành phạm vi thiết kế |
+| 5 | Xây dựng nền tảng chung | Đang thực hiện |
+| 6 | Phát triển chức năng cá nhân | Chờ nền tảng |
+| 7 | Tích hợp hệ thống | Chưa hoàn thành |
+| 8 | Kiểm thử và sửa lỗi | Chưa hoàn thành |
+| 9 | Triển khai HTTPS | Chưa hoàn thành |
+| 10 | Báo cáo, video và vấn đáp | Chưa hoàn thành |
+
+### Thứ tự ưu tiên
+
+- P0: Nền tảng, CSDL, bảo mật và hợp đồng tích hợp.
+- P1: Chức năng nghiệp vụ cốt lõi.
+- P2: Hoàn thiện tích hợp và chức năng nâng cao.
+- P3: Kiểm thử tổng thể, triển khai và bàn giao.
+
+Mức ưu tiên không làm thay đổi các yêu cầu bắt buộc
+của đề tài.
+
+## 13. Yêu cầu môi trường
+
+- PHP 8.2 trở lên, tương thích Laravel 12.
 - Composer 2.
 - Git.
-- MySQL/MariaDB cho giai đoạn phát triển nghiệp vụ.
-- PHP extensions: PDO, PDO SQLite, PDO MySQL, OpenSSL, Mbstring, Ctype, DOM, XML, Fileinfo, Tokenizer, cURL và Zip.
+- MariaDB.
+- Node.js tương thích Vite 7.
+- npm.
+- Trình duyệt web hiện đại.
 
-## Hướng dẫn cài đặt bộ khung Laravel
+PHP extensions cần thiết:
 
-### 1. Clone repository
+PDO, PDO SQLite, PDO MySQL, OpenSSL, Mbstring,
+Ctype, DOM, XML, Fileinfo, Tokenizer, cURL và Zip.
+
+### Môi trường đã kiểm tra
+
+| Thành phần | Phiên bản |
+|---|---|
+| PHP | 8.2.12 |
+| Composer | 2.11.2 |
+| Laravel | 12.74.0 |
+| MariaDB Server | 10.4.32 |
+| Node.js | 26.13.1 |
+| npm | 11.20.0 |
+
+Khả năng build Frontend thực tế sẽ được xác nhận
+ở bước 5.9.
+
+## 14. Hướng dẫn cài đặt
+
+### 14.1. Clone repository
 
 ```bash
 git clone https://github.com/SGTr1108/ltweb-doan-nhom05.git
 cd ltweb-doan-nhom05
-git switch feature/laravel
+git switch main
 ```
 
-Trong giai đoạn chuyển đổi framework, sử dụng nhánh `feature/laravel`. Sau khi nhánh này được hợp nhất, sử dụng nhánh `main`.
-
-### 2. Cài đặt thư viện
+### 14.2. Cài thư viện PHP
 
 ```bash
 composer install
 ```
 
-### 3. Tạo tệp cấu hình môi trường
+### 14.3. Tạo cấu hình môi trường
 
-Trên Windows PowerShell:
+Windows PowerShell:
 
 ```powershell
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) {
+    Copy-Item .env.example .env
+}
 ```
 
-Trên Linux/macOS:
+Linux/macOS:
 
 ```bash
-cp .env.example .env
+test -f .env || cp .env.example .env
 ```
 
-### 4. Tạo khóa ứng dụng
+### 14.4. Tạo APP_KEY
+
+Chỉ thực hiện đối với môi trường mới chưa có APP_KEY:
 
 ```bash
 php artisan key:generate
 ```
 
-### 5. Khởi tạo cơ sở dữ liệu kiểm thử SQLite
+### 14.5. Kiểm tra bộ khung Laravel hiện tại
 
-Đảm bảo cấu hình trong `.env`:
+Trong giai đoạn chưa hoàn thành nền tảng nghiệp vụ,
+có thể sử dụng SQLite để kiểm tra bộ khung.
+
+Cấu hình .env:
 
 ```dotenv
 DB_CONNECTION=sqlite
 ```
 
-Trên Windows PowerShell:
+Windows PowerShell:
 
 ```powershell
 if (-not (Test-Path database/database.sqlite)) {
@@ -128,244 +497,223 @@ if (-not (Test-Path database/database.sqlite)) {
 }
 ```
 
-Trên Linux/macOS:
+Linux/macOS:
 
 ```bash
 touch database/database.sqlite
 ```
 
-Thực hiện migration:
-
 ```bash
 php artisan migrate
+php artisan test
 ```
 
-SQLite chỉ được sử dụng để kiểm tra bộ khung Laravel trong giai đoạn tích hợp. Cơ sở dữ liệu nghiệp vụ LTW01 sẽ được xây dựng bằng MySQL/MariaDB.
+### 14.6. CSDL MariaDB nghiệp vụ
 
-### 6. Khởi động ứng dụng
+Thực hiện sau khi nền tảng migration và seeder
+được xây dựng và kiểm thử.
+
+Cấu hình dự kiến:
+
+```dotenv
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=ltw01_student_bookstore
+DB_USERNAME=YOUR_DB_USERNAME
+DB_PASSWORD=YOUR_DB_PASSWORD
+```
+
+Không sử dụng thông tin đăng nhập mẫu làm mật khẩu thật.
+
+Không chạy migrate:fresh trên CSDL chứa dữ liệu
+cần bảo toàn.
+
+### 14.7. Frontend
+
+Thực hiện sau khi cấu hình Frontend dùng chung
+được hoàn thành ở bước 5.9.
+
+```bash
+npm ci
+npm run build
+```
+
+npm ci chỉ sử dụng khi package-lock.json đã tồn tại
+và được đồng bộ với package.json.
+
+### 14.8. Khởi động website
 
 ```bash
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-Truy cập:
-
 - Trang chủ: http://127.0.0.1:8000
 - Health Check: http://127.0.0.1:8000/up
 
-### 7. Chạy kiểm thử
+Dừng máy chủ bằng Ctrl+C.
 
-```bash
-php artisan test
-```
+## 15. Tài khoản kiểm thử
 
-## Cấu trúc mã nguồn
+Dự kiến cung cấp:
 
-| Thư mục | Chức năng |
+| Vai trò | Số lượng dự kiến | Trạng thái |
+|---|---:|---|
+| Admin | 1 | Chờ Seeder |
+| Customer | 5 | Chờ Seeder |
+
+Thông tin tài khoản demo sẽ được cập nhật sau khi
+Seeder được xây dựng và kiểm thử.
+
+Không sử dụng tài khoản demo cho dữ liệu thật.
+
+## 16. Bảng chức năng và URL dự kiến
+
+| Chức năng | URL | Quyền |
+|---|---|---|
+| Trang chủ | / | Công khai |
+| Danh sách sản phẩm | /san-pham | Công khai |
+| Chi tiết sản phẩm | /san-pham/:slug | Công khai |
+| Giỏ hàng | /gio-hang | Guest, Customer |
+| Đăng nhập | /dang-nhap | Guest |
+| Đăng ký | /dang-ky | Guest |
+| Liên hệ | /lien-he | Công khai |
+| Đặt hàng | /dat-hang | Customer |
+| Đơn hàng | /don-hang | Customer |
+| Tài khoản | /tai-khoan | Customer |
+| Quản trị | /admin | Admin |
+| API sản phẩm | /api/v1/san-pham | Công khai |
+| API giỏ hàng | /api/v1/gio-hang | Theo nghiệp vụ |
+| API đánh giá | /api/v1/san-pham/:id/danh-gia | Theo phương thức |
+| API phí giao hàng | /api/v1/giao-hang/tinh-phi | Customer |
+| API thống kê | /api/v1/admin/thong-ke | Admin |
+| MoMo IPN | /thanh-toan/momo/ipn | Xác minh chữ ký |
+| MoMo Return | /thanh-toan/momo/return | Theo nghiệp vụ |
+
+Đây là bảng URL định hướng V2, chưa phải danh sách
+route đã triển khai.
+
+## 17. Danh mục tài liệu thiết kế
+
+Các tài liệu sau được xây dựng trong bước 5.2.
+
+### Phân tích
+
+- docs/analysis/01-project-scope.md
+- docs/analysis/02-functional-requirements.md
+- docs/analysis/03-non-functional-requirements.md
+- docs/analysis/04-business-rules.md
+- docs/analysis/05-use-cases.md
+- docs/analysis/06-task-assignment.md
+
+### Thiết kế
+
+- docs/design/01-sitemap.md
+- docs/design/02-wireframes.md
+- docs/design/03-erd.md
+- docs/design/04-database-schema.md
+- docs/design/05-architecture.md
+- docs/design/06-integration-contracts.md
+
+### Kiểm thử
+
+- docs/testing/01-environment-check.md
+- docs/testing/02-test-plan.md
+- docs/testing/03-branch-review.md
+
+### API và triển khai
+
+- docs/api/api-specification.md
+- docs/deployment/deployment-plan.md
+
+### Tài liệu kế thừa
+
+- [MiniPOS tại mốc TH7](docs/archive/minipos-btn7.md)
+- Mã nguồn PHP thuần tại thư mục legacy/
+- Phiên bản gốc tại tag btn7
+
+## 18. Kiểm thử và tiêu chí nghiệm thu
+
+### Kết quả kiểm tra nền tảng
+
+| Nội dung | Kết quả |
 |---|---|
-| `app/` | Controller, Model và logic ứng dụng |
-| `bootstrap/` | Khởi tạo ứng dụng Laravel |
-| `config/` | Cấu hình hệ thống |
-| `database/` | Migration, Seeder và Factory |
-| `public/` | Điểm truy cập công khai và tài nguyên tĩnh |
-| `resources/` | Blade View, CSS và JavaScript |
-| `routes/` | Khai báo các tuyến đường |
-| `storage/` | Nhật ký, cache và dữ liệu lưu trữ |
-| `tests/` | Unit Test và Feature Test |
-| `legacy/` | Mã nguồn MiniPOS kế thừa từ TH7, dùng để tham khảo trong quá trình chuyển đổi |
-| `thanhvien/` | Thông tin và sản phẩm thực hành của các thành viên |
-
-## Kết quả kiểm thử bộ khung Laravel
-
-| Nội dung kiểm thử | Kết quả |
-|---|---|
-| Cài đặt 112 thư viện Composer | Thành công |
-| Kiểm tra yêu cầu môi trường | Pass |
-| Migration mặc định | 3/3 |
-| Unit Test và Feature Test mặc định | 2/2 Pass |
+| Git và repository | Pass |
+| Composer Platform Requirements | Pass |
+| Laravel mặc định | Hoạt động |
+| Migration mặc định SQLite | 3/3 |
+| Bộ kiểm thử Laravel mặc định | 2/2 Pass |
 | HTTP trang chủ | 200 |
 | HTTP Health Check | 200 |
+| Kết nối MariaDB Server | Pass |
+| Frontend Build | Chưa thực hiện |
+| Laravel kết nối MariaDB nghiệp vụ | Chưa thực hiện |
+| Kiểm thử nghiệp vụ LTW01 | Chưa hoàn thành |
 
-Các kết quả trên chỉ phản ánh khả năng hoạt động của bộ khung Laravel, chưa phải kết quả kiểm thử chức năng nghiệp vụ LTW01.
+### Tiêu chí nghiệm thu
 
-## Lưu ý bảo mật
+- Đáp ứng yêu cầu chức năng và quy tắc nghiệp vụ.
+- Responsive tại chiều rộng 360px.
+- Không cuộn ngang toàn trang tại 360px.
+- W3C HTML Validator không có lỗi.
+- Lighthouse Accessibility đạt tối thiểu 90
+  trên ba trang chính.
+- Tối thiểu hai chức năng Fetch JSON không tải lại trang.
+- Chức năng cốt lõi hoạt động khi tắt JavaScript.
+- Kiểm thử phân quyền, CSRF, XSS và SQL Injection.
+- Kiểm thử transaction và xử lý đồng thời.
+- Kiểm thử thanh toán và hoàn tiền.
+- Có ít nhất 30 sản phẩm mẫu thực tế.
+- Có minh chứng kiểm thử và triển khai.
 
-- Không commit tệp `.env`, APP_KEY, mật khẩu hoặc khóa bí mật.
-- Không commit thư mục `vendor/`, `node_modules/`, cơ sở dữ liệu SQLite cục bộ và các tệp sinh tự động.
-- Mỗi thành viên sử dụng tệp `.env` riêng.
-- Chỉ sử dụng thư mục `public/` làm Document Root khi triển khai.
-- Không truy cập trực tiếp thư mục `legacy/` qua máy chủ web.
-- Thiết lập `APP_DEBUG=false` khi triển khai môi trường production.
-- Giữ nguyên tag `btn7` để đối chiếu phiên bản MiniPOS trước khi chuyển đổi framework.
+Kết quả nghiệm thu chỉ được ghi Pass khi có kiểm thử
+và minh chứng thực tế.
+
+## 19. Bảo mật hệ thống
+
+- Không commit .env, APP_KEY hoặc khóa bí mật.
+- Không commit vendor/, node_modules/ hoặc dữ liệu local.
+- Commit các tệp khóa thư viện cần thiết.
+- Kiểm tra dữ liệu ở phía máy chủ.
+- Sử dụng Eloquent hoặc truy vấn có tham số.
+- Escape dữ liệu khi hiển thị bằng Blade.
+- Bảo vệ CSRF cho form và API sử dụng session.
+- Không miễn CSRF toàn bộ api/*.
+- Xác minh chữ ký đối với IPN MoMo.
+- Hash mật khẩu và tái tạo session khi đăng nhập.
+- Giới hạn số lần đăng nhập sai.
+- Kiểm tra vai trò và quyền sở hữu tài nguyên.
+- Kiểm tra định dạng, kích thước và tên tệp tải lên.
+- Cấu hình HttpOnly, SameSite và Secure phù hợp.
+- Áp dụng security headers và CSP phù hợp.
+- Sử dụng tài khoản CSDL với quyền tối thiểu.
+- Chỉ sử dụng public/ làm Document Root.
+- Không công khai thư mục legacy/.
+- Thiết lập APP_DEBUG=false trên production.
+
+## 20. Triển khai, báo cáo và video
+
+| Sản phẩm bàn giao | Trạng thái |
+|---|---|
+| Repository GitHub | Đã có |
+| Website HTTPS | Chưa triển khai |
+| Dữ liệu demo | Chờ Seeder |
+| Báo cáo PDF | Chưa hoàn thành |
+| Video YouTube | Chưa thực hiện |
+| Minh chứng kiểm thử | Đang xây dựng |
+| Bảng đóng góp có xác nhận | Chờ tổng kết |
+| Demo và vấn đáp | Chưa thực hiện |
+
+Báo cáo cuối kỳ cần ghi rõ URL repository,
+commit cuối cùng, URL triển khai, video YouTube,
+tỷ lệ đóng góp thực tế và nội dung sử dụng AI.
 
 ---
 
-> Nội dung bên dưới là tài liệu của phiên bản MiniPOS tại mốc TH7, được giữ lại trong quá trình chuyển đổi sang đồ án LTW01.
+Đồ án LTW01 – Nhóm 05
+Trường Đại học Sư phạm – Đại học Đà Nẵng
+Học kỳ 1, năm học 2026–2027
 
-# MiniPos - Quản lý bán hàng thông minh
+### Ghi chú hiệu chỉnh V2 (CL01–CL30)
 
-Website MiniPos là bài tập nhóm của học phần Thiết kế và Lập trình web. Dự án viết bằng PHP phía máy chủ (từ Bài tập nhóm số 4 và 5); ở Bài tập nhóm số 6, dữ liệu được chuyển sang MySQL/MariaDB và truy cập bằng PDO.
-
-## 1. Yêu cầu môi trường
-
-- PHP 8.1 trở lên.
-- Composer.
-- MySQL 8 hoặc MariaDB 10.4 trở lên (cần extension `pdo_mysql` của PHP).
-- Trình duyệt web hiện đại.
-- Git.
-
-## 2. Cài đặt và chạy website
-
-### Cài đặt thư viện
-
-Mở PowerShell tại thư mục gốc của dự án và chạy:
-
-```bash
-composer install
-```
-
-### Tạo cơ sở dữ liệu
-
-Chạy từ thư mục gốc của dự án (lệnh `schema.sql` xóa và tạo lại CSDL `ltweb_nhom05`, nên chạy lại nhiều lần được):
-
-```bash
-mysql -u root -p < database/schema.sql
-mysql -u root -p < database/seed.sql
-```
-
-Với XAMPP mặc định (tài khoản `root`, không mật khẩu) bỏ tùy chọn `-p`. Kết nối được cấu hình trong tệp `.env` (không commit). Tạo từ bản mẫu rồi sửa giá trị:
-
-```bash
-cp .env.example .env
-```
-
-| Biến          | Ý nghĩa                                              |
-| ------------- | ---------------------------------------------------- |
-| `APP_DEBUG`   | `true` chỉ trên máy cá nhân; thiếu hoặc khác thì tắt |
-| `DB_HOST`     | Máy chủ CSDL (bắt buộc)                              |
-| `DB_PORT`     | Cổng, mặc định `3306` (tùy chọn)                     |
-| `DB_DATABASE` | Tên CSDL (bắt buộc)                                  |
-| `DB_USERNAME` | Tài khoản CSDL (bắt buộc)                            |
-| `DB_PASSWORD` | Mật khẩu (bắt buộc phải có khai báo, được để rỗng)   |
-
-Thiếu biến bắt buộc, trang trả về lỗi 500 và nguyên nhân được ghi vào log PHP.
-
-Tạo tài khoản CSDL riêng cho ứng dụng
-
-Để hạn chế quyền truy cập CSDL, ứng dụng có thể sử dụng tài khoản riêng nhom05_app thay vì tài khoản quản trị root.
-
-Thực hiện các bước sau:
-
-Đăng nhập phpMyAdmin hoặc MySQL bằng tài khoản quản trị CSDL (mặc định XAMPP là root).
-
-Mở và thực thi tệp database/tai-khoan.sql.
-
-Trước khi thực thi, thay chuỗi CHUOI_GIU_CHO_NAY trong tệp SQL bằng mật khẩu riêng cho tài khoản nhom05_app.
-
-Sau khi tạo tài khoản thành công, cập nhật thông tin kết nối trong .env:
-
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=ltweb_nhom05
-DB_USERNAME=nhom05_app
-DB_PASSWORD=MAT_KHAU_DA_TAO
-
-Thay MAT_KHAU_DA_TAO bằng mật khẩu đã sử dụng khi tạo tài khoản.
-
-Tài khoản nhom05_app chỉ được cấp bốn quyền SELECT, INSERT, UPDATE, DELETE trên CSDL ltweb_nhom05. Tài khoản này không được sử dụng để quản trị hoặc thay đổi cấu trúc CSDL.
-
-### Chạy bằng PHP built-in server
-
-```bash
-php -S localhost:8000
-```
-
-Sau khi máy chủ khởi động, mở trình duyệt tại:
-
-http://localhost:8000/
-
-Dừng máy chủ bằng `Ctrl + C` trong cửa sổ PowerShell đang chạy PHP.
-
-### Chạy bằng XAMPP
-
-Đặt thư mục dự án trong `htdocs`, khởi động Apache và truy cập:
-
-http://localhost/ltweb-doan-nhom05/
-
-## 3. Tài khoản thử nghiệm
-
-Mọi tài khoản đều dùng mật khẩu `matkhau123` (băm bằng `password_hash`, lưu trong bảng `nguoi_dung` do `database/seed.sql` tạo):
-
-| Email              | Vai trò     |
-| ------------------ | ----------- |
-| `admin@minipos.vn` | `quan_tri`  |
-| `nv01@minipos.vn`  | `nhan_vien` |
-| `nv02@minipos.vn`  | `nhan_vien` |
-
-Trang đăng nhập: `/dang-nhap.php`. Trang quản trị: `/quan-tri.php`. Các tài khoản này chỉ dùng để kiểm thử, không dùng cho hệ thống thật.
-
-## 4. Bảng chức năng – URL – tệp PHP
-
-| Chức năng                                                            | URL                                                            | Tệp PHP chính                                   | Quyền                               |
-| -------------------------------------------------------------------- | -------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------- |
-| Trang chủ, sản phẩm đã xem gần đây                                   | `/index.php`                                                   | `index.php`                                     | Công khai                           |
-| Danh sách sản phẩm: tìm kiếm, lọc, sắp xếp, phân trang (12 SP/trang) | `/danh-sach.php`                                               | `danh-sach.php`                                 | Công khai                           |
-| Chi tiết sản phẩm theo mã                                            | `/chi-tiet.php?id=1`                                           | `chi-tiet.php`                                  | Công khai                           |
-| Giỏ hàng: thêm, đổi số lượng, xóa, tính tổng tiền                    | `/gio-hang.php`                                                | `gio-hang.php`                                  | Công khai                           |
-| Đặt hàng (một giao dịch, trừ tồn kho)                                | `/dat-hang.php`                                                | `dat-hang.php`                                  | Đã đăng nhập                        |
-| Danh sách đơn hàng và chi tiết đơn                                   | `/don-hang.php`, `/chi-tiet-don.php`                           | `don-hang.php`, `chi-tiet-don.php`              | Đã đăng nhập (quản trị xem mọi đơn) |
-| Gửi phiếu báo cáo và tải ảnh minh chứng                              | `/lien-he.php`                                                 | `lien-he.php`                                   | Công khai                           |
-| Đăng ký, đăng nhập, đăng xuất                                        | `/dang-ky.php`, `/dang-nhap.php`, `/dang-xuat.php`             | `dang-ky.php`, `dang-nhap.php`, `dang-xuat.php` | Công khai                           |
-| Quản trị: đơn hàng, đổi trạng thái đơn, phiếu liên hệ                | `/quan-tri.php`                                                | `quan-tri.php`                                  | `quan_tri`                          |
-| Thêm, sửa, xóa sản phẩm                                              | `/them-san-pham.php`, `/sua-san-pham.php`, `/xoa-san-pham.php` | tương ứng                                       | `quan_tri`                          |
-| Giới thiệu nhóm, trang cá nhân thành viên                            | `/gioi-thieu.php`, `/thanhvien/<mssv>/gioithieu.php`           | `gioi-thieu.php`                                | Công khai                           |
-| Trang lỗi 403, 404, 500                                              | `/403.php`, `/404.php`, `/500.php`                             | cùng tên                                        | —                                   |
-
-### API JSON
-
-Các ví dụ yêu cầu nằm trong `api.http`.
-
-| Phương thức, URL                                 | Chức năng                    | Mã trả về          |
-| ------------------------------------------------ | ---------------------------- | ------------------ |
-| `GET /api/san-pham.php?q=&dm=&giaToiDa=&sx=`     | Tìm sản phẩm (tối đa 20 mục) | 200                |
-| `GET /api/san-pham.php?id=1`                     | Chi tiết một sản phẩm        | 200, 400, 404      |
-| `GET /api/gio-hang.php`                          | Xem giỏ hàng trong session   | 200                |
-| `POST /api/gio-hang.php` (JSON `id`, `so_luong`) | Thêm sản phẩm vào giỏ        | 200, 400, 404, 422 |
-| Phương thức khác                                 | Không hỗ trợ                 | 405                |
-
-## 5. Cấu trúc mã nguồn
-
-- `inc/`: cấu hình (`config.php`), kết nối PDO (`db.php`), hàm dùng chung, xác thực và phân quyền (`xac-thuc.php`), header, footer.
-- `database/`: `schema.sql` (tạo lại CSDL từ đầu) và `seed.sql` (dữ liệu mẫu, tài khoản thử).
-- `src/Models/`: lớp thực thể sản phẩm.
-- `src/Data/`: các lớp truy cập dữ liệu nhận PDO (`KhoSanPham`, `KhoDanhMuc`, `KhoDonHang`, `KhoNguoiDung`, `KhoLienHe`); mọi câu SQL nằm ở đây.
-- `src/Services/`: lớp quản lý giỏ hàng bằng session.
-- `api/`: các điểm cuối trả JSON.
-- `uploads/`: ảnh minh chứng được tải lên.
-- `logs/php-error.log`: nhật ký lỗi PHP.
-- `css/`, `js/`, `images/`: tài nguyên giao diện.
-- `kiemtra/`: ảnh và kết quả kiểm thử.
-- `thanhvien/`: trang cá nhân của thành viên (Phần B) và các bảng riêng `tv_...` trong `schema.sql`.
-
-## 6. Xử lý dữ liệu và bảo mật
-
-- Mọi truy vấn dùng PDO với prepared statement; chuỗi `ORDER BY` chỉ chọn từ danh sách cho phép.
-- Đặt hàng chạy trong một giao dịch: trừ tồn kho bằng `UPDATE ... WHERE ton_kho >= ?`, thiếu hàng thì rollback; đơn giá được lưu tại thời điểm đặt.
-- Phân trang bằng `COUNT(*)` và `LIMIT ? OFFSET ?`.
-- Mật khẩu lưu bằng `password_hash()`, kiểm tra bằng `password_verify()`; đăng nhập báo một lỗi chung và đổi mã phiên.
-- Phân quyền bằng `yeuCauDangNhap()` và `yeuCauQuyen('quan_tri')`; tài khoản tự đăng ký có vai trò mặc định `nhan_vien`, không nhận vai trò từ form.
-- Kiểm tra dữ liệu ở phía máy chủ trước khi xử lý.
-- Dùng hàm `e()` để escape dữ liệu động trước khi hiển thị HTML.
-- Dùng CSRF token cho các thao tác POST.
-- Chuyển hướng sau khi xử lý thành công theo mô hình Post/Redirect/Get.
-- Kiểm tra kiểu ảnh thật bằng `finfo` và dùng tên tệp ngẫu nhiên.
-- Ghi lỗi PHP vào `logs/php-error.log`.
-- Không đưa `vendor/` và dữ liệu phát sinh khi chạy vào Git.
-
-## 7. Ghi chú
-
-- Chế độ gỡ lỗi được điều khiển bằng biến `APP_DEBUG` trong tệp `.env`; đặt `true` khi phát triển trên máy cá nhân và `false` khi triển khai thực tế.
-- Giỏ hàng hiện hỗ trợ quản lý sản phẩm và tính tổng tiền; thanh toán trực tuyến chưa được triển khai.
-- Tìm kiếm tức thì trên trang danh sách gọi API và hiển thị tối đa 20 kết quả; bấm "Áp dụng" để xem đầy đủ và phân trang.
-- Trước khi nộp: clone lại repo vào thư mục mới, chạy `composer install`, tạo CSDL từ `schema.sql` và `seed.sql`, rồi mở thử các trang.
-- Các kết quả kiểm thử PHP, HTML, Lighthouse và ảnh chụp phải được cập nhật theo kết quả thực tế trước khi nộp.
+Phải xác minh MoMo Sandbox, dịch vụ định tuyến và hosting HTTPS/cron/queue trước khi triển khai tương ứng. Chưa xác nhận các dịch vụ này hoạt động. P1 và P2 đều thuộc phạm vi cam kết; ưu tiên không thay thế tiêu chí nghiệm thu. Các vấn đề schema và hợp đồng tích hợp được giải quyết ở bước 5.2.6–5.2.8.
