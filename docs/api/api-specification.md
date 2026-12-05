@@ -1,0 +1,62 @@
+# LTW01 — API Specification V2
+
+Trạng thái: hợp đồng đề xuất, chưa triển khai hoặc chạy test. URL/method lấy từ sitemap V2; tên trường JSON dưới đây là đề xuất cần đồng bộ FormRequest, Resource, IC và schema khi viết code. Không thêm endpoint ngoài phạm vi nếu chưa review.
+
+## 1. Quy ước
+Same-origin session, middleware web/session và CSRF cho mọi write của browser kể cả /api/v1; không đăng ký trùng prefix api. Chỉ IPN được miễn CSRF đúng đường dẫn, xác minh chữ ký gateway. Public read không trả dữ liệu cá nhân. Customer active và ownership; Admin active cho quản trị; guest cart theo session. Token cho api.http chưa chốt; ưu tiên cookie session + CSRF. Không tắt CSRF để test. Accept: application/json; Content-Type: application/json cho body JSON. HTTPS production.
+
+```json
+{"success":true,"message":"OK","data":{},"meta":{},"links":{}}
+```
+```json
+{"success":false,"message":"Dữ liệu không hợp lệ","error":"VALIDATION_ERROR","errors":{"so_luong":["Số lượng không hợp lệ"]}}
+```
+200 đọc/cập nhật; 201 tạo; 204 xóa không body; 400 malformed; 401 chưa đăng nhập; 403 sai quyền; 404 không tồn tại/ẩn theo policy; 409 xung đột tồn kho/idempotency/trạng thái; 419 CSRF; 422 validation; 429 giới hạn; 500 lỗi chung; 503 dịch vụ tạm thời không sẵn sàng. Không trả stack trace. IPN/return theo giao thức gateway, không ép envelope JSON. Form HTML dùng PRG, flash và fallback không JS.
+
+## 2. Danh mục endpoint
+| API | Method | URL | Chủ trì | Quyền |
+|---|---|---|---|---|
+| API01 | GET | `/api/v1/san-pham` | Lũy | Public |
+| API02 | GET | `/api/v1/san-pham/{id}` | Lũy | Public |
+| API03 | GET | `/api/v1/gio-hang` | Linh | Guest/Customer |
+| API04 | POST | `/api/v1/gio-hang` | Linh | Guest/Customer |
+| API05 | PATCH | `/api/v1/gio-hang/{id}` | Linh | Guest/Customer owner |
+| API06 | DELETE | `/api/v1/gio-hang/{id}` | Linh | Guest/Customer owner |
+| API07 | POST | `/api/v1/ma-giam-gia/ap-dung` | Linh | Customer |
+| API08 | DELETE | `/api/v1/ma-giam-gia/{id}` | Linh | Customer |
+| API09 | GET | `/api/v1/san-pham/{id}/danh-gia` | Trâm | Public |
+| API10 | POST | `/api/v1/san-pham/{id}/danh-gia` | Trâm | Customer đủ điều kiện |
+| API11 | PATCH | `/api/v1/danh-gia/{id}` | Trâm | Owner đủ điều kiện |
+| API12 | POST | `/api/v1/giao-hang/tinh-phi` | Trâm | Customer |
+| API13 | GET | `/api/v1/admin/thong-ke` | Sang | Admin |
+| API14 | POST | `/thanh-toan/momo/khoi-tao` | Lũy | Owner |
+| API15 | POST | `/thanh-toan/momo/ipn` | Lũy | Gateway chữ ký |
+| API16 | GET | `/thanh-toan/momo/return` | Lũy | Không tin query; owner để xem đơn |
+| API17 | POST | `/admin/giao-dich/{id}/hoan-tien` | Lũy/Sang | Admin |
+
+## 3. Request/response và nghiệm thu
+| API | Input đề xuất | Output / nghiệp vụ | Kiểm thử tối thiểu |
+|---|---|---|---|
+| API01 | q,danh_muc,hoc_phan,gia_min,gia_max,sort,page | Danh sách active, 12/trang, links/meta, rating/count; giữ filter | dấu/không dấu, hoa, hai filter, sort ổn định, page lỗi |
+| API02 | id | Chi tiết active, học phần, rating/count, liên quan IC08 | 404 inactive, không lộ dữ liệu nội bộ |
+| API03 | session/user | Cart lines, giá server, tổng tạm tính, cảnh báo | guest/customer, cart rỗng, giá thay đổi |
+| API04 | san_pham_id,so_luong | 201/200 cart cập nhật; không giữ tồn | quantity biên, hết hàng, admin bị từ chối |
+| API05 | id dòng,so_luong | Cart cập nhật, kiểm tra ownership | IDOR, số lượng 0/âm, vượt tồn |
+| API06 | id dòng | 204; đọc lại cart nếu cần | IDOR, dòng không tồn tại |
+| API07 | ma | Cart summary, mã hợp lệ theo loại; chưa giữ lượt đến checkout | hết hạn, min, cap, cùng loại, đã dùng |
+| API08 | id mã | 204 bỏ mã khỏi cart, không thay lịch sử | sai owner/session, mã không áp dụng |
+| API09 | id sản phẩm,page | Review công khai, phân trang | sản phẩm ẩn, không lộ email/địa chỉ |
+| API10 | so_sao,noi_dung | 201 review, evidence do server chọn IC07 | 1–5, chưa mua, trùng đồng thời |
+| API11 | id review,so_sao,noi_dung | 200 review, không đổi evidence | sai owner, rating biên |
+| API12 | hinh_thuc_nhan_hang,dia_chi_id,khu_ky_tuc_xa_id | IC02 quote fee, distance, version, expiry | pickup/KTX/ngoài KTX, timeout, 10km, sai owner |
+| API13 | tu_ngay,den_ngay | Dashboard 4 chỉ số: doanh thu, đơn hoàn tất, đơn chờ xác nhận, tồn thấp; chuỗi chart | admin, timezone VN, khoảng ngày, zero data |
+| API14 | ma_don_hang | IC03 attempt ID/status/URL nếu hợp lệ | owner, zero, timeout, replay |
+| API15 | payload MoMo theo sandbox thực | Xác minh chữ ký, merchant/order/request/amount; cập nhật idempotent | sai chữ ký/amount, replay, late/double success |
+| API16 | query gateway không đáng tin | Redirect trang kết quả an toàn; không tự xác nhận thanh toán | guest/session hết hạn, giả query, sai owner |
+| API17 | so_tien,ly_do,khoa_nghiep_vu | IC04 tạo yêu cầu E19, 201; không đồng nghĩa hoàn tiền xong | cap, replay, concurrent, timeout |
+
+## 4. Quy tắc dữ liệu và tích hợp
+Tiền VND nguyên, kiểm tra overflow; không nhận giá/tổng/role/status từ client. Cart không reserve tồn; checkout transaction giữ kho/coupon, idempotency key và request hash. E12 accepted pointer là nguồn duy nhất; không dùng cờ E18. Return không xác nhận thanh toán; IPN/query xác minh. Không gọi gateway khi giữ DB lock. Review chỉ đơn hoàn tất, evidence đúng user/product. Thống kê doanh thu đơn hoàn tất đã thanh toán hoặc zero, gồm phí giao hàng, ngày hoàn tất theo VN; tồn thấp <=5; bán chạy theo số lượng đơn hoàn tất. Dữ liệu thời gian UTC, hiển thị VN.
+
+## 5. Fetch và api.http
+Fetch tối thiểu search, cart, coupon, quote, review, stats; giữ HTML fallback, loading/empty/error, aria-live; hủy request search cũ hoặc bỏ response lỗi thời. Tạo api.http ở giai đoạn 5.11 với biến baseUrl, cookie/CSRF lấy từ session test, không commit secret. Mỗi endpoint có happy path và negative path; IPN dùng fixture chữ ký test và sandbox thật riêng. Chưa có kết quả chạy. Đối chiếu FR89–96 và IC01–10 ở 5.2.9.
