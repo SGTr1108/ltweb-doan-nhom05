@@ -1,11 +1,289 @@
-@import 'tailwindcss';
+@import 'bootstrap/dist/css/bootstrap.min.css';
+@import 'bootstrap-icons/font/bootstrap-icons.css';
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
-@source '../**/*.blade.php';
-@source '../**/*.js';
+@import '@fontsource/be-vietnam-pro/400.css';
+@import '@fontsource/be-vietnam-pro/500.css';
+@import '@fontsource/be-vietnam-pro/600.css';
+@import '@fontsource/be-vietnam-pro/700.css';
 
-@theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+:root {
+    --ltw-primary: #5D4037;
+    --ltw-secondary: #92704F;
+    --ltw-accent: #D4A373;
+    --ltw-background: #F7F2E9;
+    --ltw-surface: #FFFFFF;
+    --ltw-text: #30251F;
+    --ltw-muted: #6B5C53;
+    --ltw-border: #DED5CA;
+    --ltw-radius: 0.75rem;
+
+    --bs-body-font-family: 'Be Vietnam Pro', sans-serif;
+    --bs-body-font-size: 1rem;
+    --bs-body-line-height: 1.6;
+    --bs-body-bg: var(--ltw-background);
+    --bs-body-color: var(--ltw-text);
+
+    --bs-primary: #5D4037;
+    --bs-primary-rgb: 93, 64, 55;
+    --bs-secondary: #92704F;
+    --bs-secondary-rgb: 146, 112, 79;
+
+    --bs-link-color: #5D4037;
+    --bs-link-color-rgb: 93, 64, 55;
+    --bs-link-hover-color: #3E2723;
+    --bs-link-hover-color-rgb: 62, 39, 35;
+
+    --bs-border-color: var(--ltw-border);
+}
+
+html {
+    min-width: 0;
+    scroll-padding-top: 1rem;
+}
+
+body {
+    min-height: 100vh;
+    margin: 0;
+}
+
+h1, h2, h3, h4, h5, h6 {
+    font-weight: 700;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+img {
+    max-width: 100%;
+    height: auto;
+}
+
+a {
+    text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+    outline: 3px solid var(--ltw-primary);
+    outline-offset: 3px;
+}
+
+.btn {
+    min-height: 44px;
+    font-weight: 500;
+    border-radius: 0.5rem;
+}
+
+.btn-primary {
+    --bs-btn-color: #FFFFFF;
+    --bs-btn-bg: #5D4037;
+    --bs-btn-border-color: #5D4037;
+    --bs-btn-hover-color: #FFFFFF;
+    --bs-btn-hover-bg: #493129;
+    --bs-btn-hover-border-color: #493129;
+    --bs-btn-active-color: #FFFFFF;
+    --bs-btn-active-bg: #3E2723;
+    --bs-btn-active-border-color: #3E2723;
+    --bs-btn-disabled-color: #FFFFFF;
+    --bs-btn-disabled-bg: #5D4037;
+    --bs-btn-disabled-border-color: #5D4037;
+    --bs-btn-focus-shadow-rgb: 93, 64, 55;
+}
+
+.btn-outline-primary {
+    --bs-btn-color: #5D4037;
+    --bs-btn-border-color: #5D4037;
+    --bs-btn-hover-color: #FFFFFF;
+    --bs-btn-hover-bg: #5D4037;
+    --bs-btn-hover-border-color: #5D4037;
+    --bs-btn-active-color: #FFFFFF;
+    --bs-btn-active-bg: #493129;
+    --bs-btn-active-border-color: #493129;
+    --bs-btn-disabled-color: #5D4037;
+    --bs-btn-disabled-border-color: #5D4037;
+    --bs-btn-focus-shadow-rgb: 93, 64, 55;
+}
+
+.btn-accent {
+    --bs-btn-color: #30251F;
+    --bs-btn-bg: #D4A373;
+    --bs-btn-border-color: #D4A373;
+    --bs-btn-hover-color: #30251F;
+    --bs-btn-hover-bg: #C89563;
+    --bs-btn-hover-border-color: #C89563;
+    --bs-btn-active-color: #30251F;
+    --bs-btn-active-bg: #BD8958;
+    --bs-btn-active-border-color: #BD8958;
+}
+
+.form-control,
+.form-select {
+    min-height: 44px;
+    border-radius: 0.5rem;
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--ltw-primary);
+    box-shadow: 0 0 0 0.2rem rgba(93, 64, 55, 0.15);
+}
+
+.card {
+    border-color: var(--ltw-border);
+    border-radius: var(--ltw-radius);
+}
+
+.text-muted {
+    color: var(--ltw-muted) !important;
+}
+
+.bg-brand {
+    background-color: var(--ltw-primary);
+    color: #FFFFFF;
+}
+
+.bg-surface {
+    background-color: var(--ltw-surface);
+}
+
+.text-brand {
+    color: var(--ltw-primary);
+}
+
+.price {
+    color: var(--ltw-primary);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.site-wrapper {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+.site-main {
+    flex: 1;
+    min-width: 0;
+}
+
+.site-header,
+.site-footer {
+    background-color: var(--ltw-surface);
+}
+
+.site-header {
+    border-bottom: 1px solid var(--ltw-border);
+}
+
+.site-footer {
+    border-top: 1px solid var(--ltw-border);
+}
+
+.product-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.product-card {
+    min-width: 0;
+    height: 100%;
+    overflow: hidden;
+}
+
+.product-image {
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    object-fit: contain;
+    background-color: #F1E9DE;
+}
+
+.product-placeholder {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 3 / 4;
+    background-color: #F1E9DE;
+    color: var(--ltw-primary);
+    font-size: 3rem;
+}
+
+.product-title {
+    overflow-wrap: anywhere;
+}
+
+.icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+}
+
+.admin-sidebar {
+    --bs-offcanvas-width: 260px;
+    background-color: var(--ltw-primary);
+    color: #FFFFFF;
+}
+
+.admin-sidebar .nav-link {
+    color: #FFFFFF;
+    min-height: 44px;
+    padding: 0.75rem 1rem;
+    border-radius: 0.5rem;
+}
+
+.admin-sidebar .nav-link:hover,
+.admin-sidebar .nav-link.active {
+    background-color: rgba(255, 255, 255, 0.15);
+}
+
+.admin-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.table-responsive {
+    max-width: 100%;
+}
+
+.skip-link {
+    position: absolute;
+    top: -100px;
+    left: 1rem;
+    z-index: 1100;
+    padding: 0.75rem 1rem;
+    color: #FFFFFF;
+    background-color: var(--ltw-primary);
+}
+
+.skip-link:focus {
+    top: 1rem;
+}
+
+@media (min-width: 768px) {
+    .product-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1rem;
+    }
+}
+
+@media (min-width: 992px) {
+    .product-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 1.25rem;
+    }
+
+    .admin-sidebar {
+        width: 260px;
+        flex-shrink: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
 }
