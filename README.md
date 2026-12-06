@@ -717,3 +717,121 @@ Học kỳ 1, năm học 2026–2027
 ### Ghi chú hiệu chỉnh V2 (CL01–CL30)
 
 Phải xác minh MoMo Sandbox, dịch vụ định tuyến và hosting HTTPS/cron/queue trước khi triển khai tương ứng. Chưa xác nhận các dịch vụ này hoạt động. P1 và P2 đều thuộc phạm vi cam kết; ưu tiên không thay thế tiêu chí nghiệm thu. Các vấn đề schema và hợp đồng tích hợp được giải quyết ở bước 5.2.6–5.2.8.
+
+---
+
+## Shared Foundation V2
+
+Status: development foundation ready for feature implementation.
+
+### Technology stack
+
+- Laravel 12, PHP 8.2+
+- MariaDB 10.4+
+- Blade, Bootstrap 5.3, Bootstrap Icons
+- Be Vietnam Pro (local fonts)
+- JavaScript Fetch, Axios, Chart.js, Vite
+
+### Local installation
+
+Requirements: PHP, Composer, Node.js, npm, MariaDB and Git.
+
+    composer install
+    npm ci
+    cp .env.example .env
+    php artisan key:generate
+
+On Windows PowerShell, use:
+
+    npm.cmd ci
+    Copy-Item .env.example .env
+
+Create two separate MariaDB databases:
+
+- ltw01_bookstore
+- ltw01_bookstore_test
+
+Configure the local .env file:
+
+    APP_ENV=local
+    APP_DEBUG=true
+    APP_URL=http://127.0.0.1:8000
+    DB_CONNECTION=mysql
+    DB_HOST=127.0.0.1
+    DB_PORT=3306
+    DB_DATABASE=ltw01_bookstore
+    DB_USERNAME=YOUR_LOCAL_DB_USER
+    DB_PASSWORD=YOUR_LOCAL_DB_PASSWORD
+    DB_TIMEZONE=+00:00
+
+Use a dedicated database account with access limited to the project databases.
+
+After verifying the database connection:
+
+    php artisan migrate
+    php artisan db:seed
+    php artisan storage:link
+    npm run build
+    php artisan test
+    php artisan serve
+
+Use npm.cmd instead of npm in Windows PowerShell when required.
+
+Local application: http://127.0.0.1:8000
+
+### Development seed data
+
+- 6 users
+- 45 products
+- 20 orders
+- 15 reviews
+- 5 categories
+- 10 courses
+- 6 coupons
+
+Demo accounts:
+
+| Role | Email |
+|---|---|
+| Admin | admin@example.test |
+| Customer | customer1@example.test |
+| Customer | customer2@example.test |
+| Customer | customer3@example.test |
+| Customer | customer4@example.test |
+| Customer | customer5@example.test |
+
+See UserSeeder.php for the development-only demo password.
+
+Demo accounts must never be seeded into production.
+Login pages are implemented in the authentication feature branch.
+
+### Shared foundation verification
+
+- 12 enums
+- 20 models
+- 25 migrations
+- 12 seeder classes
+- 4 middleware classes
+- 9 route modules
+- 6 DTOs
+- 7 service interfaces
+- 10 integration contract declarations
+- 17 API request templates
+- 54 automated tests passed, 261 assertions
+
+The route modules and service interfaces are implementation boundaries.
+They do not mean all business endpoints are operational.
+
+### Team development
+
+Read before implementing features:
+
+- [Foundation handoff](docs/development/shared-foundation-handoff.md)
+- [Task assignment](docs/analysis/06-task-assignment.md)
+- [Database schema](docs/design/04-database-schema.md)
+- [Integration contracts](docs/design/06-integration-contracts.md)
+- [API specification](docs/api/api-specification.md)
+- [Integration testing](docs/testing/04-integration-testing.md)
+
+Never commit .env, credentials, session cookies, gateway secrets,
+vendor, node_modules or generated build files.

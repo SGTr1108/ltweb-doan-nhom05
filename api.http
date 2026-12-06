@@ -1,0 +1,158 @@
+# LTW01 - API V2
+# VS Code REST Client
+# Development/testing only.
+# Endpoints are templates until their controllers are implemented.
+# Never run all requests against production.
+# Obtain session cookie and CSRF token from the same test session.
+# Keep credentials and tokens outside Git.
+
+@baseUrl = http://127.0.0.1:8000
+@productId = 1
+@cartLineId = 1
+@couponId = 1
+@reviewId = 1
+@transactionId = 1
+@orderCode = REPLACE_WITH_TEST_ORDER
+@customerCookie = REPLACE_LOCALLY
+@customerCsrf = REPLACE_LOCALLY
+@adminCookie = REPLACE_LOCALLY
+@adminCsrf = REPLACE_LOCALLY
+
+### API01 - Product list
+GET {{baseUrl}}/api/v1/san-pham?q=lap%20trinh&gia_min=50000&gia_max=150000&page=1
+Accept: application/json
+
+### API02 - Product detail
+GET {{baseUrl}}/api/v1/san-pham/{{productId}}
+Accept: application/json
+
+### API03 - Cart
+GET {{baseUrl}}/api/v1/gio-hang
+Accept: application/json
+Cookie: {{customerCookie}}
+
+### API04 - Add cart item
+POST {{baseUrl}}/api/v1/gio-hang
+Accept: application/json
+Content-Type: application/json
+Cookie: {{customerCookie}}
+X-CSRF-TOKEN: {{customerCsrf}}
+
+{
+    "san_pham_id": {{productId}},
+    "so_luong": 1
+}
+
+### API05 - Update cart item
+PATCH {{baseUrl}}/api/v1/gio-hang/{{cartLineId}}
+Accept: application/json
+Content-Type: application/json
+Cookie: {{customerCookie}}
+X-CSRF-TOKEN: {{customerCsrf}}
+
+{
+    "so_luong": 2
+}
+
+### API06 - Delete cart item
+DELETE {{baseUrl}}/api/v1/gio-hang/{{cartLineId}}
+Accept: application/json
+Cookie: {{customerCookie}}
+X-CSRF-TOKEN: {{customerCsrf}}
+
+### API07 - Apply coupon
+POST {{baseUrl}}/api/v1/ma-giam-gia/ap-dung
+Accept: application/json
+Content-Type: application/json
+Cookie: {{customerCookie}}
+X-CSRF-TOKEN: {{customerCsrf}}
+
+{
+    "ma": "SV10"
+}
+
+### API08 - Remove coupon
+DELETE {{baseUrl}}/api/v1/ma-giam-gia/{{couponId}}
+Accept: application/json
+Cookie: {{customerCookie}}
+X-CSRF-TOKEN: {{customerCsrf}}
+
+### API09 - Product reviews
+GET {{baseUrl}}/api/v1/san-pham/{{productId}}/danh-gia?page=1
+Accept: application/json
+
+### API10 - Create review
+POST {{baseUrl}}/api/v1/san-pham/{{productId}}/danh-gia
+Accept: application/json
+Content-Type: application/json
+Cookie: {{customerCookie}}
+X-CSRF-TOKEN: {{customerCsrf}}
+
+{
+    "so_sao": 5,
+    "noi_dung": "Integration test review"
+}
+
+### API11 - Update review
+PATCH {{baseUrl}}/api/v1/danh-gia/{{reviewId}}
+Accept: application/json
+Content-Type: application/json
+Cookie: {{customerCookie}}
+X-CSRF-TOKEN: {{customerCsrf}}
+
+{
+    "so_sao": 4,
+    "noi_dung": "Updated integration test review"
+}
+
+### API12 - Delivery quote: pickup
+POST {{baseUrl}}/api/v1/giao-hang/tinh-phi
+Accept: application/json
+Content-Type: application/json
+Cookie: {{customerCookie}}
+X-CSRF-TOKEN: {{customerCsrf}}
+
+{
+    "hinh_thuc_nhan_hang": "nhan_tai_cua_hang",
+    "dia_chi_id": null,
+    "khu_ky_tuc_xa_id": null
+}
+
+### API13 - Admin statistics
+GET {{baseUrl}}/api/v1/admin/thong-ke?tu_ngay=2026-12-01&den_ngay=2026-12-31
+Accept: application/json
+Cookie: {{adminCookie}}
+
+### API14 - Initialize MoMo (sandbox only)
+POST {{baseUrl}}/thanh-toan/momo/khoi-tao
+Accept: application/json
+Content-Type: application/json
+Cookie: {{customerCookie}}
+X-CSRF-TOKEN: {{customerCsrf}}
+
+{
+    "ma_don_hang": "{{orderCode}}"
+}
+
+### API15 - MoMo IPN: negative test only
+# Invalid payload must be rejected without any payment mutation.
+# Successful IPN evidence must come from the real MoMo sandbox.
+POST {{baseUrl}}/thanh-toan/momo/ipn
+Content-Type: application/json
+
+{}
+
+### API16 - MoMo return: missing gateway query
+# Must not mark any order as paid.
+GET {{baseUrl}}/thanh-toan/momo/return
+Cookie: {{customerCookie}}
+
+### API17 - Refund endpoint (disabled template)
+# POST {{baseUrl}}/admin/giao-dich/{{transactionId}}/hoan-tien
+# Accept: application/json
+# Content-Type: application/json
+# Cookie: {{adminCookie}}
+# X-CSRF-TOKEN: {{adminCsrf}}
+#
+# Confirm request fields with the provider before enabling.
+# Sandbox only. Never refund real money from this file.

@@ -2,23 +2,73 @@
 
 namespace App\Providers;
 
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
         //
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
-        //
+        Paginator::useBootstrapFive();
+
+        $this->configureRateLimiting();
+    }
+
+    private function configureRateLimiting(): void
+    {
+        $identity = static function (Request $request): string {
+            return $request->user()
+                ? 'user:'.$request->user()->getAuthIdentifier()
+                : 'ip:'.$request->ip();
+        };
+
+        RateLimiter::for('login', function (Request $request) {
+            $input = $request->input('email', '');
+
+            $email = is_string($input)
+                ? Str::lower(trim($input))
+                : '';
+
+            return [
+                Limit::perMinute(5)->by(
+                    'login:'.hash(
+                        'sha256',
+                        $email.'|'.$request->ip()
+                    )
+                ),
+                Limit::perMinute(30)->by(
+                    'login-ip:'.$request->ip()
+                ),
+            ];
+        });
+
+        RateLimiter::for('register', function (Request $request) {
+            return Limit::perMinute(5)
+                ->by('register:'.$request->ip());
+        });
+
+        foreach ([
+            'contact' => 5,
+            'api-read' => 120,
+            'api-write' => 30,
+            'checkout' => 10,
+            'payment' => 10,
+        ] as $name => $maximum) {
+            RateLimiter::for(
+                $name,
+                fn (Request $request) =>
+                    Limit::perMinute($maximum)
+                        ->by($name.':'.$identity($request))
+            );
+        }
     }
 }
