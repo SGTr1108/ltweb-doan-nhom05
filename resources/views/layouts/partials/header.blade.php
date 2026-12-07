@@ -10,6 +10,9 @@
             </div>
 
             <div class="col-12 col-lg">
+                @php
+                    $headerKeyword = $searchQuery ?? request('q', '');
+                @endphp
                 <form action="{{ url('/san-pham') }}"
                       method="GET"
                       role="search">
@@ -22,7 +25,11 @@
                                type="search"
                                name="q"
                                class="form-control"
-                               value="{{ request('q', '') }}"
+                               value="{{ is_string($headerKeyword) ? $headerKeyword : '' }}"
+                               @isset($searchError)
+                                   aria-invalid="true"
+                                   aria-describedby="header-search-error"
+                               @endisset
                                placeholder="Tìm sách, giáo trình...">
 
                         <button type="submit"
@@ -31,6 +38,9 @@
                             <i class="bi bi-search" aria-hidden="true"></i>
                         </button>
                     </div>
+                    @isset($searchError)
+                        <p id="header-search-error" class="text-danger small mt-2 mb-0" role="alert">{{ $searchError }}</p>
+                    @endisset
                 </form>
             </div>
 
