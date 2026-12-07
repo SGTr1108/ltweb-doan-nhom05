@@ -53,9 +53,9 @@ class AuthController extends Controller
             ? ($user->vai_tro ?? $user->role)->value
             : ($user->vai_tro ?? $user->role);
 
-        if (strtolower((string) $roleValue) === 'customer') {
+ if (strtolower((string) $roleValue) === 'customer') {
             $this->mergeGuestCartIfAvailable($user, $request);
-            return redirect()->intended('/')->with('success', 'Đăng nhập thành công!');
+            return redirect('/')->with('success', 'Đăng nhập thành công!');
         }
 
         // Nếu là Admin thì chuyển hướng về trang quản trị

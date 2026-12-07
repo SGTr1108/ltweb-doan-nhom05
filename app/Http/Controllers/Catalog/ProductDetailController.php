@@ -11,6 +11,18 @@ use Illuminate\View\View;
 
 class ProductDetailController extends Controller
 {
+    public function index(Request $request): View
+    {
+        $products = SanPham::with('danhMuc')
+            ->withAvg('danhGias', 'so_sao')
+            ->withCount('danhGias')
+            ->where('trang_thai', 'hoat_dong')
+            ->orderByDesc('id')
+            ->paginate(12);
+
+        return view('products.index', compact('products'));
+    }
+
     public function show(Request $request, string $slug): View
     {
         $product = SanPham::with(['danhMuc', 'hocPhans'])
