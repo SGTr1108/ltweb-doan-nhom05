@@ -1,17 +1,16 @@
 <?php
 
-/*
-|--------------------------------------------------------------------------
-| Reviews - Tram
-|--------------------------------------------------------------------------
-| API09-API11
-|
-| GET   /api/v1/san-pham/{id}/danh-gia
-| POST  /api/v1/san-pham/{id}/danh-gia
-| PATCH /api/v1/danh-gia/{id}
-|
-| Read: public, throttle:api-read.
-| Write: auth, active, customer, throttle:api-write.
-| IC07: completed purchase evidence.
-| IC09: rating aggregate relation.
-*/
+use App\Http\Controllers\Catalog\ProductDetailController;
+use App\Http\Controllers\Review\ReviewController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/san-pham/{slug}', [ProductDetailController::class, 'show'])->name('products.show');
+
+Route::prefix('api/v1')->group(function () {
+    Route::get('/san-pham/{sanPham}/danh-gia', [ReviewController::class, 'index']);
+
+    Route::middleware('auth')->group(function () {
+        Route::post('/san-pham/{sanPham}/danh-gia', [ReviewController::class, 'store']);
+        Route::patch('/danh-gia/{danhGia}', [ReviewController::class, 'update']);
+    });
+});
