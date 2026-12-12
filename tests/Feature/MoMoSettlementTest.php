@@ -19,6 +19,7 @@ use App\Models\HoanTien;
 use App\Models\User;
 use App\Services\HoanTienService;
 use App\Services\ThanhToanService;
+use Illuminate\Bus\UniqueLock;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -131,8 +132,10 @@ class MoMoSettlementTest extends TestCase
             $this->gateway(fn () => $reply);
         }
         $this->payments->checkExpiry($this->order->id);
-        $this->assertSame(($reply['resultCode'] ?? null) === 7002 ? 'dang_xu_ly' : 'can_doi_soat',
-            $attempt->refresh()->trang_thai->value);
+        $this->assertSame(
+            ($reply['resultCode'] ?? null) === 7002 ? 'dang_xu_ly' : 'can_doi_soat',
+            $attempt->refresh()->trang_thai->value
+        );
         $this->assertNull($this->order->refresh()->da_thanh_toan_at);
         $this->assertDatabaseCount('giao_dich_thanh_toan', 1);
     }
@@ -221,6 +224,160 @@ class MoMoSettlementTest extends TestCase
         Http::assertNothingSent();
     }
 
+    private function useTestQueue(): void
+    {
+        config([
+            'queue.default' => 'database',
+            'queue.connections.database.connection' => 'sqlite',
+            'queue.connections.database.queue' => 'lu19',
+            'queue.failed.database' => 'sqlite',
+            'queue.failed.driver' => 'database-uuids',
+        ]);
+    }
+
+    private function consumeOneJob(): void
+    {
+        $this->assertSame(0, Artisan::call('queue:work', [
+            'connection' => 'database', '--queue' => 'lu19', '--once' => true, '--sleep' => 0,
+        ]));
+    }
+
+    public function test_worker_exhausts_retries_before_http_then_recovers_from_durable_refund(): void
+    {
+        $this->useTestQueue();
+        $this->gateway(fn () => []);
+        $row = $this->reserve($this->cancelled());
+        $blocked = true;
+        HoanTien::updating(function () use (&$blocked) {
+            if ($blocked) {
+                throw new \RuntimeException('Simulated claim failure');
+            }
+        });
+        foreach ([60, 180] as $delay) {
+            $this->consumeOneJob();
+            $this->assertEqualsWithDelta(now()->timestamp + $delay, DB::table('jobs')->sole()->available_at, 1);
+            $this->travel($delay + 1)->seconds();
+        }
+        $this->consumeOneJob();
+        $this->assertDatabaseCount('failed_jobs', 1);
+        $this->assertDatabaseCount('jobs', 0);
+        $this->assertNull($row->refresh()->gui_doi_tac_luc);
+        Http::assertNothingSent();
+
+        $blocked = false;
+        XuLyHoanTien::dispatch($row->id);
+        $this->consumeOneJob();
+        $this->assertSame(125000, HoanTien::sole()->so_tien_da_hoan);
+        Http::assertSentCount(1);
+    }
+
+    public function test_database_worker_consumes_one_job_and_releases_the_unique_lock(): void
+    {
+        $this->useTestQueue();
+        $this->gateway(fn () => []);
+        $row = $this->reserve($this->cancelled());
+        XuLyHoanTien::dispatch($row->id);
+        $this->assertDatabaseCount('jobs', 1);
+        $consume = function () {
+            $this->consumeOneJob();
+            $this->assertDatabaseCount('jobs', 0);
+            $this->assertDatabaseCount('failed_jobs', 0);
+        };
+        $consume();
+        $this->assertSame('thanh_cong', $row->refresh()->trang_thai->value);
+        XuLyHoanTien::dispatch($row->id);
+        $this->assertDatabaseCount('jobs', 1);
+        $consume();
+        Http::assertSentCount(1);
+    }
+
+    public function test_ipn_capture_during_expiry_query_prevents_cancellation_and_reserves_once(): void
+    {
+        $attempt = $this->attempt();
+        $this->expire();
+        $this->mock(DonHangServiceInterface::class)->shouldNotReceive('huyDonHetHan');
+        $this->gateway(function () use ($attempt) {
+            $this->assertSame(204, $this->payments->notify($this->signed($attempt)));
+
+            return ['transId' => 8000000000 + $attempt->id];
+        });
+        $this->payments->checkExpiry($this->order->id);
+        $this->assertNull($this->order->refresh()->giao_dich_duoc_chap_nhan_id);
+        $this->assertSame('thanh_cong_muon', $attempt->refresh()->ly_do_bat_thuong);
+        $row = HoanTien::sole();
+        $this->assertSame('momo-auto:'.$attempt->id, $row->khoa_nghiep_vu);
+        $this->assertSame(125000, $row->so_tien_yeu_cau);
+        Http::assertSentCount(1);
+    }
+
+    public function test_payment_jobs_share_a_retry_budget_but_isolate_unique_locks(): void
+    {
+        $locks = app(UniqueLock::class);
+        foreach ([DoiSoatGiaoDich::class, KiemTraDonHetHan::class, XuLyHoanTien::class] as $class) {
+            $job = new $class(12);
+            $this->assertInstanceOf(\Illuminate\Contracts\Queue\ShouldBeUnique::class, $job);
+            $this->assertSame('12', unserialize(serialize($job))->uniqueId());
+            $this->assertGreaterThan(30, $job->timeout);
+            $this->assertLessThan(config('queue.connections.database.retry_after'), $job->timeout);
+            $this->assertGreaterThan($job->tries * $job->timeout + array_sum($job->backoff), $job->uniqueFor);
+            $this->assertTrue($locks->acquire($job));
+            $this->assertFalse($locks->acquire(new $class(12)));
+            $locks->release($job);
+            $this->assertTrue($locks->acquire(new $class(12)));
+        }
+        $this->travel(601)->seconds();
+        $this->assertTrue($locks->acquire(new XuLyHoanTien(12)));
+    }
+
+    public function test_worker_loses_refund_result_and_only_queries_until_confirmed(): void
+    {
+        $row = $this->reserve($this->cancelled());
+        $job = new XuLyHoanTien($row->id);
+        $calls = 0;
+        $this->gateway(function ($request) use (&$calls, $row) {
+            $calls++;
+            $this->assertSame($row->ma_hoan_tien, $request['orderId']);
+            if ($calls === 1) {
+                $this->assertStringEndsWith('/refund', $request->url());
+                $this->assertSame($row->ma_yeu_cau, $request['requestId']);
+
+                return [];
+            }
+            $this->assertStringEndsWith('/refund/query', $request->url());
+
+            return ['refundTrans' => [[
+                'orderId' => $row->ma_hoan_tien, 'amount' => 125000, 'transId' => 98765,
+                'resultCode' => $calls === 2 ? 7002 : 0,
+            ]]];
+        });
+        // Simulate a crash after successful HTTP, before persisting the gateway result.
+        $failOnce = true;
+        HoanTien::updating(function (HoanTien $refund) use (&$failOnce) {
+            if ($failOnce && $refund->trang_thai->value === 'thanh_cong') {
+                $failOnce = false;
+                throw new \RuntimeException('Interrupted write');
+            }
+        });
+        try {
+            $job->handle($this->refunds);
+            $this->fail('Expected interrupted write');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Interrupted write', $e->getMessage());
+        }
+        $this->assertSame('dang_xu_ly', $row->refresh()->trang_thai->value);
+        $job->handle($this->refunds);
+        $this->assertSame(1, $calls);
+        $this->travel(2)->minutes();
+        $job->handle($this->refunds);
+        $this->assertSame('can_doi_soat', $row->refresh()->trang_thai->value);
+        $this->assertSame(0, $row->so_tien_da_hoan);
+        $this->travel(3)->minutes();
+        $job->handle($this->refunds);
+        $job->handle($this->refunds);
+        $this->assertSame(3, $calls);
+        $this->assertSame(125000, HoanTien::sole()->so_tien_da_hoan);
+    }
+
     public function test_interrupted_worker_queries_instead_of_resending(): void
     {
         $refund = $this->reserve($this->cancelled());
@@ -245,8 +402,10 @@ class MoMoSettlementTest extends TestCase
         $this->assertSame(204, $this->payments->notify($this->signed($first)));
         $this->assertSame(409, $this->payments->notify($this->signed($second, ['amount' => 90000])));
         $this->assertDatabaseCount('hoan_tien', 2);
-        $this->assertSame(['thanh_cong_muon' => 125000, 'sai_so_tien' => 90000],
-            HoanTien::orderBy('id')->pluck('so_tien_yeu_cau', 'loai_ly_do')->all());
+        $this->assertSame(
+            ['thanh_cong_muon' => 125000, 'sai_so_tien' => 90000],
+            HoanTien::orderBy('id')->pluck('so_tien_yeu_cau', 'loai_ly_do')->all()
+        );
         $this->assertNull($this->order->refresh()->giao_dich_duoc_chap_nhan_id);
     }
 

@@ -40,13 +40,21 @@ final class RefundController extends Controller
         ])->validate();
         $receipt = $this->receipt($id);
         try {
-            $refund = $refunds->confirm($receipt, $input['refund_operation_id'],
-                (int) $input['so_tien'], $input['ly_do'], $request->user());
+            $refund = $refunds->confirm(
+                $receipt,
+                $input['refund_operation_id'],
+                (int) $input['so_tien'],
+                $input['ly_do'],
+                $request->user()
+            );
         } catch (UniqueConstraintViolationException) {
             return ApiResponse::error('Khóa hoàn tiền đã được sử dụng.', 'REFUND_CONFLICT', 409);
         }
 
-        return ApiResponse::success($refund->only(['id', 'ma_hoan_tien', 'so_tien_yeu_cau', 'trang_thai']),
-            'Yêu cầu hoàn tiền đã được ghi nhận.', $refund->wasRecentlyCreated ? 201 : 200);
+        return ApiResponse::success(
+            $refund->only(['id', 'ma_hoan_tien', 'so_tien_yeu_cau', 'trang_thai']),
+            'Yêu cầu hoàn tiền đã được ghi nhận.',
+            $refund->wasRecentlyCreated ? 201 : 200
+        );
     }
 }

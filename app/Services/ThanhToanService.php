@@ -23,7 +23,9 @@ final class ThanhToanService implements ThanhToanServiceInterface
 {
     private const FAILED = [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1017, 1026];
 
-    public function __construct(private MoMoGateway $gateway) {}
+    public function __construct(private MoMoGateway $gateway)
+    {
+    }
 
     public function khoiTaoMoMo(DonHang $order): PaymentInitResult
     {
@@ -109,13 +111,17 @@ final class ThanhToanService implements ThanhToanServiceInterface
         $url = $attempt->trang_thai === Attempt::DANG_XU_LY && $this->gateway->safeUrl($attempt->url_thanh_toan)
             ? $attempt->url_thanh_toan : null;
 
-        return new PaymentInitResult($attempt->id, $attempt->trang_thai, $url,
+        return new PaymentInitResult(
+            $attempt->id,
+            $attempt->trang_thai,
+            $url,
             $attempt->trang_thai === Attempt::THAT_BAI,
             match ($attempt->trang_thai) {
                 Attempt::CAN_DOI_SOAT => 'MOMO_UNCONFIRMED',
                 Attempt::THAT_BAI => 'MOMO_FAILED',
                 default => null,
-            });
+            }
+        );
     }
 
     public function notify(array $body): int
@@ -209,9 +215,15 @@ final class ThanhToanService implements ThanhToanServiceInterface
         }
         // Linh re-locks and rechecks order, accepted pointer and attempts in IC10.
         app(DonHangServiceInterface::class)->huyDonHetHan($order, new VerifiedGatewayResult(
-            $proof->id, $proof->ma_yeu_cau, $proof->ma_don_cong_thanh_toan,
-            $proof->trang_thai, $proof->so_tien_yeu_cau, 0, $proof->ma_giao_dich_doi_tac,
-            $proof->xac_minh_luc->toDateTimeImmutable(), 'doi_soat'
+            $proof->id,
+            $proof->ma_yeu_cau,
+            $proof->ma_don_cong_thanh_toan,
+            $proof->trang_thai,
+            $proof->so_tien_yeu_cau,
+            0,
+            $proof->ma_giao_dich_doi_tac,
+            $proof->xac_minh_luc->toDateTimeImmutable(),
+            'doi_soat'
         ));
     }
 
@@ -294,8 +306,11 @@ final class ThanhToanService implements ThanhToanServiceInterface
 
             if ($success && $attempt->ly_do_bat_thuong) {
                 app(HoanTienServiceInterface::class)->taoYeuCau(
-                    $attempt, new RefundReason($attempt->ly_do_bat_thuong, 'Khoản thu bất thường từ MoMo'),
-                    $attempt->so_tien_thuc_thu, 'momo-auto:'.$attempt->id, null
+                    $attempt,
+                    new RefundReason($attempt->ly_do_bat_thuong, 'Khoản thu bất thường từ MoMo'),
+                    $attempt->so_tien_thuc_thu,
+                    'momo-auto:'.$attempt->id,
+                    null
                 );
             }
 

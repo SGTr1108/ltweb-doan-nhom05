@@ -23,7 +23,9 @@ use Illuminate\Support\Str;
 
 final class HoanTienService implements HoanTienServiceInterface
 {
-    public function __construct(private MoMoGateway $gateway) {}
+    public function __construct(private MoMoGateway $gateway)
+    {
+    }
 
     public function taoYeuCau(Receipt $transaction, RefundReason $reason, int $amount, string $businessKey, ?User $actor): HoanTien
     {
@@ -41,9 +43,14 @@ final class HoanTienService implements HoanTienServiceInterface
         return $this->reserve($transaction, $reason, $amount, $operation->key, $actor, $operation->expiresAt);
     }
 
-    private function reserve(Receipt $transaction, RefundReason $reason, int $amount, string $businessKey,
-        ?User $actor, ?int $expiresAt = null): HoanTien
-    {
+    private function reserve(
+        Receipt $transaction,
+        RefundReason $reason,
+        int $amount,
+        string $businessKey,
+        ?User $actor,
+        ?int $expiresAt = null
+    ): HoanTien {
         abort_if($actor && (! $actor->laAdmin() || ! $actor->dangHoatDong()), 403);
         abort_if(! $transaction->exists || $amount <= 0 || blank($businessKey) || mb_strlen($businessKey) > 100
             || blank($reason->description) || mb_strlen($reason->description) > 500, 422);

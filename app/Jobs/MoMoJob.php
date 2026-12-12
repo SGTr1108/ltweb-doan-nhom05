@@ -17,7 +17,10 @@ abstract class MoMoJob implements ShouldQueue, ShouldBeUnique
     public int $tries = 3;
     public array $backoff = [60, 180];
 
-    public function __construct(public readonly int $id) {}
+    // Laravel restores inherited job properties from the concrete job scope on PHP 8.2.
+    public function __construct(public int $id)
+    {
+    }
 
     public function uniqueId(): string
     {

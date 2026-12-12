@@ -147,7 +147,7 @@ Content-Type: application/json
 GET {{baseUrl}}/thanh-toan/momo/return
 Cookie: {{customerCookie}}
 
-### API17 F01 - Issue once per independent operation (disabled, test only)
+### Prerequisite for API17 (F01) - Issue once per independent operation (disabled, test only)
 # @name refundOperation
 # POST {{baseUrl}}/admin/giao-dich/{{transactionId}}/hoan-tien/operation
 # Accept: application/json

@@ -181,7 +181,8 @@ class MoMoPaymentTest extends TestCase
         $url = route('momo.return', ['orderId' => $attempt->ma_don_cong_thanh_toan, 'resultCode' => 0, 'amount' => 1]);
         $page = route('momo.result', ['ma_don_hang' => $this->order->ma_don_hang]);
         $this->get($url)->assertRedirect($page);
-        $this->get($page)->assertSee('Đang chờ xác nhận')->assertDontSee('Thanh toán thành công');
+        $this->get($page)->assertSee('Đang chờ xác nhận')->assertDontSee('Thanh toán thành công')
+            ->assertSee('<input type="hidden" name="_token" value="'.csrf_token().'">', false);
         $this->assertNull($this->order->refresh()->da_thanh_toan_at);
         $this->postJson(route('momo.ipn'), $this->signed($attempt))->assertNoContent();
         $this->followingRedirects()->get($url.'&resultCode=1006')->assertSee('Thanh toán thành công');
