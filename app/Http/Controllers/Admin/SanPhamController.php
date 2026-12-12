@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Contracts\TonKhoServiceInterface;
 use App\Enums\LoaiBienDongTonKho;
+use App\Exceptions\BusinessException;
 use App\Http\Controllers\Controller;
 use App\Models\BienDongTonKho;
 use App\Models\DanhMuc;
@@ -149,13 +150,17 @@ class SanPhamController extends Controller
         $businessKey = 'adj_'.$sanPham->id.'_'.Str::uuid();
 
         if (app()->bound(TonKhoServiceInterface::class)) {
-            app(TonKhoServiceInterface::class)->dieuChinh(
-                $sanPham,
-                $delta,
-                $validated['ly_do'],
-                $actor,
-                $businessKey
-            );
+            try {
+                app(TonKhoServiceInterface::class)->dieuChinh(
+                    $sanPham,
+                    $delta,
+                    $validated['ly_do'],
+                    $actor,
+                    $businessKey
+                );
+            } catch (BusinessException $e) {
+                return back()->with('error', $e->getMessage());
+            }
         } else {
             if ($sanPham->so_luong_ton + $delta < 0) {
                 return back()->with('error', 'Số lượng tồn kho sau điều chỉnh không được âm.');
