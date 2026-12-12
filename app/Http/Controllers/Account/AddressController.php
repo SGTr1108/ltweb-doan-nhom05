@@ -27,8 +27,9 @@ class AddressController extends Controller
         $user = $request->user();
 
         DB::transaction(function () use ($user, $validated) {
+            $user->newQuery()->lockForUpdate()->findOrFail($user->id);
             $hasAny = DiaChi::where('user_id', $user->id)->exists();
-            $isDefault = !empty($validated['la_mac_dinh']) || !$hasAny;
+            $isDefault = ! empty($validated['la_mac_dinh']) || ! $hasAny;
 
             if ($isDefault) {
                 DiaChi::where('user_id', $user->id)
@@ -36,8 +37,7 @@ class AddressController extends Controller
                     ->update(['la_mac_dinh' => 0]);
             }
 
-            DiaChi::create([
-                'user_id' => $user->id,
+            $user->diaChis()->create([
                 'ten_nguoi_nhan' => $validated['ten_nguoi_nhan'],
                 'so_dien_thoai' => $validated['so_dien_thoai'],
                 'dia_chi_chi_tiet' => $validated['dia_chi_chi_tiet'],
@@ -59,9 +59,10 @@ class AddressController extends Controller
         $validated = $this->validateAddress($request);
 
         DB::transaction(function () use ($request, $diaChi, $validated) {
-            $isDefault = !empty($validated['la_mac_dinh']);
+            $diaChi = $this->lockedAddress($request, $diaChi);
+            $isDefault = ! empty($validated['la_mac_dinh']);
 
-            if ($isDefault && !$diaChi->la_mac_dinh) {
+            if ($isDefault && ! $diaChi->la_mac_dinh) {
                 DiaChi::where('user_id', $request->user()->id)
                     ->where('la_mac_dinh', 1)
                     ->update(['la_mac_dinh' => 0]);
@@ -87,6 +88,10 @@ class AddressController extends Controller
         abort_if((int) $diaChi->user_id !== (int) $request->user()->id, 403);
 
         DB::transaction(function () use ($request, $diaChi) {
+            $diaChi = $this->lockedAddress($request, $diaChi);
+            if ($diaChi->la_mac_dinh) {
+                return;
+            }
             DiaChi::where('user_id', $request->user()->id)
                 ->where('la_mac_dinh', 1)
                 ->update(['la_mac_dinh' => 0]);
@@ -101,17 +106,23 @@ class AddressController extends Controller
     {
         abort_if((int) $diaChi->user_id !== (int) $request->user()->id, 403);
 
-        $wasDefault = (bool) $diaChi->la_mac_dinh;
-        $diaChi->delete();
-
-        if ($wasDefault) {
-            $nextAddress = DiaChi::where('user_id', $request->user()->id)->first();
-            if ($nextAddress) {
-                $nextAddress->update(['la_mac_dinh' => 1]);
+        DB::transaction(function () use ($request, $diaChi) {
+            $address = $this->lockedAddress($request, $diaChi);
+            $address->delete();
+            if ($address->la_mac_dinh) {
+                $request->user()->diaChis()->oldest('id')->first()?->update(['la_mac_dinh' => true]);
             }
-        }
+        });
 
         return back()->with('success', 'Đã xóa địa chỉ nhận hàng.');
+    }
+
+    private function lockedAddress(Request $request, DiaChi $address): DiaChi
+    {
+        $user = $request->user();
+        $user->newQuery()->lockForUpdate()->findOrFail($user->id);
+
+        return $user->diaChis()->lockForUpdate()->findOrFail($address->id);
     }
 
     private function validateAddress(Request $request): array

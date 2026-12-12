@@ -3,6 +3,7 @@
 @section('title', 'Tài khoản cá nhân')
 
 @section('content')
+<h1 class="visually-hidden">@yield('title')</h1>
 <div class="row g-4 my-2">
     <div class="col-12 col-md-3">
         <div class="list-group shadow-sm">
@@ -23,8 +24,8 @@
                     @csrf
                     @method('PUT')
                     <div class="mb-3">
-                        <label class="form-label fw-medium">Email</label>
-                        <input type="email" class="form-control bg-light" value="{{ $user->email }}" disabled>
+                        <label for="profile-email" class="form-label fw-medium">Email</label>
+                        <input id="profile-email" type="email" class="form-control bg-light" value="{{ $user->email }}" disabled>
                     </div>
                     <div class="mb-3">
                         <label for="name" class="form-label fw-medium">Họ và tên <span class="text-danger">*</span></label>

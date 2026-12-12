@@ -7,15 +7,17 @@
     <div class="card-body p-4">
         <div class="row g-4">
             <div class="col-md-4 text-center">
-                <img src="{{ $product->hinh_anh ? asset('storage/' . $product->hinh_anh) : 'https://placehold.co' }}"
-     onerror="this.onerror=null;this.src='https://placehold.co';"
-     alt="{{ $product->ten }}" class="img-fluid rounded border">
+                @if($product->hinh_anh)
+                    <img src="{{ asset('storage/'.$product->hinh_anh) }}" alt="{{ $product->ten }}" class="img-fluid rounded border">
+                @else
+                    <div class="product-placeholder"><i class="bi bi-book" aria-hidden="true"></i> Chưa có ảnh bìa</div>
+                @endif
             </div>
             <div class="col-md-8">
                 <span class="badge bg-secondary mb-2">{{ $product->danhMuc->ten ?? 'Sách & VPP' }}</span>
                 <h1 class="h3 fw-bold" style="color: #5D4037;">{{ $product->ten }}</h1>
 
-                <div class="mb-2 text-warning">
+                <div data-review-rating class="mb-2 text-body">
                     @if($product->danh_gias_count > 0)
                         ★ {{ number_format($product->danh_gias_avg_so_sao, 1) }}/5
                         <span class="text-muted small">({{ $product->danh_gias_count }} đánh giá)</span>
@@ -62,53 +64,48 @@
     <div class="card-body p-4">
         <h2 class="h5 fw-bold mb-3" style="color: #5D4037;">Đánh giá từ sinh viên đã mua</h2>
 
-         @auth
+        <p data-review-status role="status"></p>
+        @auth
             @if($userReview)
-                <form method="POST" action="{{ url('/api/v1/danh-gia/' . $userReview->id) }}" class="border rounded p-3 mb-4 bg-light">
+                <form data-review-form method="POST" action="{{ url('/api/v1/danh-gia/' . $userReview->id) }}" class="border rounded p-3 mb-4 bg-light">
                     @csrf
                     @method('PATCH')
-                    <h3 class="h6 fw-bold" style="color: #5D4037;">Chỉnh sửa đánh giá của bạn (TR13)</h3>
+                    <h3 class="h6 fw-bold" style="color: #5D4037;">Chỉnh sửa đánh giá của bạn</h3>
                     <div class="mb-2">
-                        <label class="form-label small fw-medium">Số sao (1–5)</label>
-                        <select name="so_sao" class="form-select form-select-sm w-auto">
+                        <label for="review-stars" class="form-label small fw-medium">Số sao (1–5)</label>
+                        <select id="review-stars" name="so_sao" class="form-select form-select-sm w-auto">
                             @for($i = 5; $i >= 1; $i--)
                                 <option value="{{ $i }}" {{ $userReview->so_sao == $i ? 'selected' : '' }}>{{ $i }} sao</option>
                             @endfor
                         </select>
                     </div>
                     <div class="mb-2">
-                        <textarea name="noi_dung" class="form-control form-control-sm" rows="2" placeholder="Chia sẻ cảm nhận về tài liệu...">{{ old('noi_dung', $userReview->noi_dung) }}</textarea>
+                        <textarea aria-label="Nội dung đánh giá" maxlength="1000" name="noi_dung" class="form-control form-control-sm" rows="2" placeholder="Chia sẻ cảm nhận về tài liệu...">{{ old('noi_dung', $userReview->noi_dung) }}</textarea>
                     </div>
                     <button type="submit" class="btn btn-sm text-white" style="background-color: #5D4037;">Cập nhật đánh giá</button>
                 </form>
             @elseif($canReview)
-                <form method="POST" action="{{ url('/api/v1/san-pham/' . $product->id . '/danh-gia') }}" class="border rounded p-3 mb-4 bg-light">
+                <form data-review-form method="POST" action="{{ url('/api/v1/san-pham/' . $product->id . '/danh-gia') }}" class="border rounded p-3 mb-4 bg-light">
                     @csrf
-                    <h3 class="h6 fw-bold" style="color: #5D4037;">Viết đánh giá của bạn (TR13)</h3>
+                    <h3 class="h6 fw-bold" style="color: #5D4037;">Viết đánh giá của bạn</h3>
                     <div class="mb-2">
-                        <label class="form-label small fw-medium">Số sao (1–5)</label>
-                        <select name="so_sao" class="form-select form-select-sm w-auto">
+                        <label for="review-stars" class="form-label small fw-medium">Số sao (1–5)</label>
+                        <select id="review-stars" name="so_sao" class="form-select form-select-sm w-auto">
                             @for($i = 5; $i >= 1; $i--)
                                 <option value="{{ $i }}">{{ $i }} sao</option>
                             @endfor
                         </select>
                     </div>
                     <div class="mb-2">
-                        <textarea name="noi_dung" class="form-control form-control-sm" rows="2" placeholder="Nhập nhận xét của bạn...">{{ old('noi_dung') }}</textarea>
+                        <textarea aria-label="Nội dung đánh giá" maxlength="1000" name="noi_dung" class="form-control form-control-sm" rows="2" placeholder="Nhập nhận xét của bạn...">{{ old('noi_dung') }}</textarea>
                     </div>
                     <button type="submit" class="btn btn-sm text-white" style="background-color: #5D4037;">Gửi đánh giá</button>
                 </form>
             @else
                 <div class="alert alert-light border d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
                     <span class="small text-muted">
-                        Chỉ khách hàng đã mua và hoàn tất đơn hàng chứa sản phẩm này mới được gửi đánh giá (Quy tắc IC07).
+                        Chỉ khách hàng đã mua và hoàn tất đơn hàng chứa sản phẩm này mới được gửi đánh giá.
                     </span>
-                    <form method="POST" action="{{ route('products.simulate_purchase', $product) }}">
-                        @csrf
-                        <button type="submit" class="btn btn-sm btn-outline-dark">
-                            Giả lập đã mua hoàn tất (Để test đánh giá)
-                        </button>
-                    </form>
                 </div>
             @endif
         @else
@@ -118,12 +115,12 @@
         @endauth
 
         @forelse($reviews as $rv)
-            <div class="border-bottom pb-3 mb-3">
+            <div data-review-id="{{ $rv->id }}" class="border-bottom pb-3 mb-3">
                 <div class="d-flex justify-content-between">
                     <strong>{{ $rv->user->name ?? 'Sinh viên' }}</strong>
-                    <span class="text-warning">{{ str_repeat('★', $rv->so_sao) }}{{ str_repeat('☆', 5 - $rv->so_sao) }}</span>
+                    <span data-stars class="text-warning">{{ str_repeat('★', $rv->so_sao) }}{{ str_repeat('☆', 5 - $rv->so_sao) }}</span>
                 </div>
-                <p class="mb-1 mt-1">{{ $rv->noi_dung }}</p>
+                <p data-comment class="mb-1 mt-1 text-break">{{ $rv->noi_dung }}</p>
                 <small class="text-muted">{{ $rv->created_at?->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y H:i') }}</small>
             </div>
         @empty

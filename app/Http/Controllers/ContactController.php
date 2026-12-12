@@ -21,6 +21,8 @@ class ContactController extends Controller
 
     public function submitContact(Request $request): RedirectResponse
     {
+        $user = $request->user();
+        abort_if($user && (! $user->laCustomer() || ! $user->dangHoatDong()), 403);
         $validated = $request->validate([
             'ho_ten' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:255'],
@@ -34,15 +36,11 @@ class ContactController extends Controller
             'noi_dung.required' => 'Vui lòng nhập nội dung góp ý.',
         ]);
 
-        LienHe::create([
-            'user_id' => $request->user()?->id,
-            'ho_ten' => $validated['ho_ten'],
-            'email' => $validated['email'],
-            'so_dien_thoai' => $validated['so_dien_thoai'] ?? null,
-            'tieu_de' => $validated['tieu_de'],
-            'noi_dung' => $validated['noi_dung'],
-            'trang_thai' => 'moi',
-        ]);
+        $contact = new LienHe($validated);
+        if ($user) {
+            $contact->user()->associate($user);
+        }
+        $contact->save();
 
         return back()->with('success', 'Gửi liên hệ thành công! Chúng tôi sẽ phản hồi sớm nhất.');
     }

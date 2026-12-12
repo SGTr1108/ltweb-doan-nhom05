@@ -16,10 +16,10 @@ Route::middleware('guest')->group(function () {
         ->name('register.submit');
 
     Route::get('/quen-mat-khau', [PasswordResetController::class, 'showForgotForm'])->name('password.request');
-    Route::post('/quen-mat-khau', [PasswordResetController::class, 'sendResetLink'])->name('password.email');
+    Route::post('/quen-mat-khau', [PasswordResetController::class, 'sendResetLink'])->middleware('throttle:5,1,forgot:')->name('password.email');
 
     Route::get('/dat-lai-mat-khau/{token}', [PasswordResetController::class, 'showResetForm'])->name('password.reset');
-    Route::post('/dat-lai-mat-khau', [PasswordResetController::class, 'resetPassword'])->name('password.store');
+    Route::post('/dat-lai-mat-khau', [PasswordResetController::class, 'resetPassword'])->middleware('throttle:5,1,reset:')->name('password.store');
 });
 
 Route::post('/dang-xuat', [AuthController::class, 'logout'])

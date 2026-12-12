@@ -58,6 +58,7 @@
                         </button>
                     </div>
                 </form>
+                <a class="d-inline-block mt-3" href="{{ route('password.request') }}">Quên mật khẩu?</a>
 
                 <hr class="my-4">
 

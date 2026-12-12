@@ -13,6 +13,7 @@ return [
     ],
 
     'delivery' => [
+        'quote_ttl_minutes' => env('DELIVERY_QUOTE_TTL_MINUTES', 15),
         'base_fee' => 5000,
         'fee_per_km' => 3000,
         'minimum_fee' => 10000,

@@ -2,6 +2,14 @@
 
 namespace App\Providers;
 
+use App\Contracts\GiaoHangServiceInterface;
+use App\Contracts\HoanTienServiceInterface;
+use App\Contracts\SanPhamServiceInterface;
+use App\Contracts\ThanhToanServiceInterface;
+use App\Services\DeliveryQuoteService;
+use App\Services\HoanTienService;
+use App\Services\ProductCatalogService;
+use App\Services\ThanhToanService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
@@ -14,18 +22,23 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(
-            \App\Contracts\HoanTienServiceInterface::class,
-            \App\Services\HoanTienService::class
+            GiaoHangServiceInterface::class,
+            DeliveryQuoteService::class
         );
 
         $this->app->bind(
-            \App\Contracts\ThanhToanServiceInterface::class,
-            \App\Services\ThanhToanService::class
+            HoanTienServiceInterface::class,
+            HoanTienService::class
         );
 
         $this->app->bind(
-            \App\Contracts\SanPhamServiceInterface::class,
-            \App\Services\ProductCatalogService::class
+            ThanhToanServiceInterface::class,
+            ThanhToanService::class
+        );
+
+        $this->app->bind(
+            SanPhamServiceInterface::class,
+            ProductCatalogService::class
         );
     }
 
@@ -78,9 +91,8 @@ class AppServiceProvider extends ServiceProvider
         ] as $name => $maximum) {
             RateLimiter::for(
                 $name,
-                fn (Request $request) =>
-                    Limit::perMinute($maximum)
-                        ->by($name.':'.$identity($request))
+                fn (Request $request) => Limit::perMinute($maximum)
+                    ->by($name.':'.$identity($request))
             );
         }
     }

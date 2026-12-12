@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -22,27 +22,24 @@ class PasswordResetController extends Controller
     public function sendResetLink(Request $request): RedirectResponse
     {
         $request->validate([
-            'email' => ['required', 'email'],
+            'email' => ['required', 'string', 'email', 'max:150'],
         ], [
             'email.required' => 'Vui lòng nhập địa chỉ email của bạn.',
             'email.email' => 'Địa chỉ email không đúng định dạng.',
         ]);
 
-        $user = User::where('email', $request->email)->first();
-
-        if (!$user) {
-            return back()->withErrors([
-                'email' => 'Không tìm thấy tài khoản nào đăng ký với email này.',
+        try {
+            Password::sendResetLink($request->only('email'));
+        } catch (\Exception $exception) {
+            // Never include a reset link, address or transport details in this log.
+            logger()->warning('Password reset notification could not be delivered.', [
+                'exception_type' => $exception::class,
             ]);
         }
 
-        // Tạo token tự động và chuyển thẳng sang trang đặt lại mật khẩu
-        $token = Password::createToken($user);
-
-        return redirect()->route('password.reset', [
-            'token' => $token,
-            'email' => $user->email,
-        ])->with('success', 'Đã xác nhận email! Mời bạn nhập mật khẩu mới.');
+        return redirect()->route('password.request')->with(
+            'status', 'Nếu tài khoản phù hợp, hướng dẫn đặt lại mật khẩu sẽ được gửi qua email.'
+        );
     }
 
     public function showResetForm(Request $request, string $token): View
@@ -56,8 +53,8 @@ class PasswordResetController extends Controller
     public function resetPassword(Request $request): RedirectResponse
     {
         $request->validate([
-            'token' => ['required'],
-            'email' => ['required', 'email'],
+            'token' => ['required', 'string'],
+            'email' => ['required', 'string', 'email', 'max:150'],
             'password' => ['required', 'confirmed', PasswordRule::min(8)],
         ], [
             'email.required' => 'Vui lòng nhập email.',
@@ -73,10 +70,14 @@ class PasswordResetController extends Controller
                     'password' => Hash::make($password),
                     'remember_token' => Str::random(60),
                 ])->save();
+                event(new PasswordReset($user));
             }
         );
 
         if ($status === Password::PASSWORD_RESET) {
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
             return redirect()->route('login')->with('success', 'Đặt lại mật khẩu thành công! Vui lòng đăng nhập lại.');
         }
 

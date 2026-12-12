@@ -9,6 +9,6 @@ class DanhGiaPolicy
 {
     public function update(User $user, DanhGia $danhGia): bool
     {
-        return (int) $user->id === (int) $danhGia->user_id;
+        return $user->laCustomer() && $user->dangHoatDong() && (int) $user->id === (int) $danhGia->user_id;
     }
 }

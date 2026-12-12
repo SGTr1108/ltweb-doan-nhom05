@@ -1,3 +1,4 @@
+import { initReviews, initDelivery } from './customer';
 import './bootstrap';
 import { initCatalogSearch } from './catalog-search';
 import * as bootstrap from 'bootstrap';
@@ -102,3 +103,8 @@ window.LTW01 = {
     fetchJson,
     ApiError,
 };
+
+if (window.fetch && window.AbortController) {
+    document.querySelectorAll('form[data-review-form]').forEach(form => initReviews(form, fetchJson));
+    document.querySelectorAll('form[data-quote-url]').forEach(form => initDelivery(form, fetchJson));
+}

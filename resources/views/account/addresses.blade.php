@@ -3,6 +3,7 @@
 @section('title', 'Sổ địa chỉ nhận hàng')
 
 @section('content')
+<h1 class="visually-hidden">@yield('title')</h1>
 <div class="row g-4 my-2">
     <div class="col-12 col-md-3">
         <div class="list-group shadow-sm">
@@ -24,38 +25,38 @@
                     @csrf
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <label class="form-label">Tên người nhận <span class="text-danger">*</span></label>
-                            <input type="text" name="ten_nguoi_nhan" class="form-control @error('ten_nguoi_nhan') is-invalid @enderror" value="{{ old('ten_nguoi_nhan') }}" required>
+                            <label for="field-ten_nguoi_nhan" class="form-label">Tên người nhận <span class="text-danger">*</span></label>
+                            <input id="field-ten_nguoi_nhan" type="text" name="ten_nguoi_nhan" class="form-control @error('ten_nguoi_nhan') is-invalid @enderror" value="{{ old('ten_nguoi_nhan') }}" required>
                             @error('ten_nguoi_nhan') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">Số điện thoại <span class="text-danger">*</span></label>
-                            <input type="text" name="so_dien_thoai" class="form-control @error('so_dien_thoai') is-invalid @enderror" value="{{ old('so_dien_thoai') }}" required>
+                            <label for="field-so_dien_thoai" class="form-label">Số điện thoại <span class="text-danger">*</span></label>
+                            <input id="field-so_dien_thoai" type="text" name="so_dien_thoai" class="form-control @error('so_dien_thoai') is-invalid @enderror" value="{{ old('so_dien_thoai') }}" required>
                             @error('so_dien_thoai') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
                         <div class="col-12">
-                            <label class="form-label">Địa chỉ chi tiết (Số nhà, tên đường) <span class="text-danger">*</span></label>
-                            <input type="text" name="dia_chi_chi_tiet" class="form-control @error('dia_chi_chi_tiet') is-invalid @enderror" value="{{ old('dia_chi_chi_tiet') }}" required>
+                            <label for="field-dia_chi_chi_tiet" class="form-label">Địa chỉ chi tiết (Số nhà, tên đường) <span class="text-danger">*</span></label>
+                            <input id="field-dia_chi_chi_tiet" type="text" name="dia_chi_chi_tiet" class="form-control @error('dia_chi_chi_tiet') is-invalid @enderror" value="{{ old('dia_chi_chi_tiet') }}" required>
                             @error('dia_chi_chi_tiet') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">Phường / Xã <span class="text-danger">*</span></label>
-                            <input type="text" name="phuong_xa" class="form-control @error('phuong_xa') is-invalid @enderror" value="{{ old('phuong_xa') }}" required>
+                            <label for="field-phuong_xa" class="form-label">Phường / Xã <span class="text-danger">*</span></label>
+                            <input id="field-phuong_xa" type="text" name="phuong_xa" class="form-control @error('phuong_xa') is-invalid @enderror" value="{{ old('phuong_xa') }}" required>
                             @error('phuong_xa') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">Tỉnh / Thành phố <span class="text-danger">*</span></label>
-                            <input type="text" name="tinh_thanh" class="form-control @error('tinh_thanh') is-invalid @enderror" value="{{ old('tinh_thanh', 'Đà Nẵng') }}" required>
+                            <label for="field-tinh_thanh" class="form-label">Tỉnh / Thành phố <span class="text-danger">*</span></label>
+                            <input id="field-tinh_thanh" type="text" name="tinh_thanh" class="form-control @error('tinh_thanh') is-invalid @enderror" value="{{ old('tinh_thanh', 'Đà Nẵng') }}" required>
                             @error('tinh_thanh') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">Vĩ độ (tùy chọn - dùng tính phí ngoài KTX)</label>
-                            <input type="text" name="vi_do" class="form-control @error('vi_do') is-invalid @enderror" value="{{ old('vi_do') }}" placeholder="Ví dụ: 16.061234">
+                            <label for="field-vi_do" class="form-label">Vĩ độ (tùy chọn - dùng tính phí ngoài KTX)</label>
+                            <input id="field-vi_do" type="text" name="vi_do" class="form-control @error('vi_do') is-invalid @enderror" value="{{ old('vi_do') }}" placeholder="Ví dụ: 16.061234">
                             @error('vi_do') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">Kinh độ (tùy chọn - dùng tính phí ngoài KTX)</label>
-                            <input type="text" name="kinh_do" class="form-control @error('kinh_do') is-invalid @enderror" value="{{ old('kinh_do') }}" placeholder="Ví dụ: 108.151234">
+                            <label for="field-kinh_do" class="form-label">Kinh độ (tùy chọn - dùng tính phí ngoài KTX)</label>
+                            <input id="field-kinh_do" type="text" name="kinh_do" class="form-control @error('kinh_do') is-invalid @enderror" value="{{ old('kinh_do') }}" placeholder="Ví dụ: 108.151234">
                             @error('kinh_do') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
                         <div class="col-12">
@@ -93,7 +94,7 @@
                                 </div>
                             </div>
                             <div class="d-flex gap-2">
-                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#editAddress{{ $addr->id }}">
+                                <button type="button" class="btn btn-sm btn-outline-primary" aria-expanded="false" aria-controls="editAddress{{ $addr->id }}" data-bs-toggle="collapse" data-bs-target="#editAddress{{ $addr->id }}">
                                     Sửa
                                 </button>
                                 @if(!$addr->la_mac_dinh)
@@ -103,7 +104,7 @@
                                         <button type="submit" class="btn btn-sm btn-outline-secondary">Đặt mặc định</button>
                                     </form>
                                 @endif
-                                <form method="POST" action="{{ route('account.addresses.destroy', $addr) }}" onsubmit="return confirm('Xóa địa chỉ này?')">
+                                <form method="POST" action="{{ route('account.addresses.destroy', $addr) }}">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>
@@ -118,32 +119,32 @@
                                 @method('PUT')
                                 <div class="row g-2">
                                     <div class="col-md-6">
-                                        <label class="form-label small">Tên người nhận</label>
-                                        <input type="text" name="ten_nguoi_nhan" class="form-control form-control-sm" value="{{ $addr->ten_nguoi_nhan }}" required>
+                                        <label for="edit-{{ $addr->id }}-ten_nguoi_nhan" class="form-label small">Tên người nhận</label>
+                                        <input id="edit-{{ $addr->id }}-ten_nguoi_nhan" type="text" name="ten_nguoi_nhan" class="form-control form-control-sm" value="{{ $addr->ten_nguoi_nhan }}" required>
                                     </div>
                                     <div class="col-md-6">
-                                        <label class="form-label small">Số điện thoại</label>
-                                        <input type="text" name="so_dien_thoai" class="form-control form-control-sm" value="{{ $addr->so_dien_thoai }}" required>
+                                        <label for="edit-{{ $addr->id }}-so_dien_thoai" class="form-label small">Số điện thoại</label>
+                                        <input id="edit-{{ $addr->id }}-so_dien_thoai" type="text" name="so_dien_thoai" class="form-control form-control-sm" value="{{ $addr->so_dien_thoai }}" required>
                                     </div>
                                     <div class="col-12">
-                                        <label class="form-label small">Địa chỉ chi tiết</label>
-                                        <input type="text" name="dia_chi_chi_tiet" class="form-control form-control-sm" value="{{ $addr->dia_chi_chi_tiet }}" required>
+                                        <label for="edit-{{ $addr->id }}-dia_chi_chi_tiet" class="form-label small">Địa chỉ chi tiết</label>
+                                        <input id="edit-{{ $addr->id }}-dia_chi_chi_tiet" type="text" name="dia_chi_chi_tiet" class="form-control form-control-sm" value="{{ $addr->dia_chi_chi_tiet }}" required>
                                     </div>
                                     <div class="col-md-6">
-                                        <label class="form-label small">Phường / Xã</label>
-                                        <input type="text" name="phuong_xa" class="form-control form-control-sm" value="{{ $addr->phuong_xa }}" required>
+                                        <label for="edit-{{ $addr->id }}-phuong_xa" class="form-label small">Phường / Xã</label>
+                                        <input id="edit-{{ $addr->id }}-phuong_xa" type="text" name="phuong_xa" class="form-control form-control-sm" value="{{ $addr->phuong_xa }}" required>
                                     </div>
                                     <div class="col-md-6">
-                                        <label class="form-label small">Tỉnh / Thành phố</label>
-                                        <input type="text" name="tinh_thanh" class="form-control form-control-sm" value="{{ $addr->tinh_thanh }}" required>
+                                        <label for="edit-{{ $addr->id }}-tinh_thanh" class="form-label small">Tỉnh / Thành phố</label>
+                                        <input id="edit-{{ $addr->id }}-tinh_thanh" type="text" name="tinh_thanh" class="form-control form-control-sm" value="{{ $addr->tinh_thanh }}" required>
                                     </div>
                                     <div class="col-md-6">
-                                        <label class="form-label small">Vĩ độ</label>
-                                        <input type="text" name="vi_do" class="form-control form-control-sm" value="{{ $addr->vi_do }}">
+                                        <label for="edit-{{ $addr->id }}-vi_do" class="form-label small">Vĩ độ</label>
+                                        <input id="edit-{{ $addr->id }}-vi_do" type="text" name="vi_do" class="form-control form-control-sm" value="{{ $addr->vi_do }}">
                                     </div>
                                     <div class="col-md-6">
-                                        <label class="form-label small">Kinh độ</label>
-                                        <input type="text" name="kinh_do" class="form-control form-control-sm" value="{{ $addr->kinh_do }}">
+                                        <label for="edit-{{ $addr->id }}-kinh_do" class="form-label small">Kinh độ</label>
+                                        <input id="edit-{{ $addr->id }}-kinh_do" type="text" name="kinh_do" class="form-control form-control-sm" value="{{ $addr->kinh_do }}">
                                     </div>
                                     <div class="col-12">
                                         <div class="form-check">

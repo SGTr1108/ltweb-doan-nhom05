@@ -2,110 +2,120 @@
 
 namespace App\Http\Controllers\Review;
 
-use App\Http\Controllers\Catalog\ProductDetailController;
+use App\Contracts\DonHangServiceInterface;
 use App\Http\Controllers\Controller;
 use App\Models\DanhGia;
 use App\Models\SanPham;
+use App\Support\ApiResponse;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 class ReviewController extends Controller
 {
-    public function index(SanPham $sanPham): JsonResponse
+    private function checkVisible(SanPham $product): void
     {
-        abort_if($sanPham->trang_thai !== 'hoat_dong', 404);
+        abort_unless($product->trang_thai === 'hoat_dong' && $product->danhMuc()->hoatDong()->exists(), 404);
+    }
 
-        $reviews = DanhGia::with('user:id,name')
-            ->where('san_pham_id', $sanPham->id)
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->paginate(10);
+    private function publicFields(DanhGia $review): array
+    {
+        return $review->only(['id', 'so_sao', 'noi_dung', 'created_at']) + [
+            'user' => ['name' => $review->user?->name],
+        ];
+    }
 
-        return response()->json([
-            'success' => true,
-            'data' => $reviews->items(),
-            'meta' => [
-                'current_page' => $reviews->currentPage(),
-                'last_page' => $reviews->lastPage(),
-                'total' => $reviews->total(),
-            ],
+    public function index(Request $request, SanPham $sanPham): JsonResponse
+    {
+        $this->checkVisible($sanPham);
+        $request->validate(['page' => ['sometimes', 'integer', 'min:1']]);
+        $page = $sanPham->danhGias()->with('user:id,name')->latest()->latest('id')->paginate(10);
+
+        return ApiResponse::success(
+            $page->getCollection()->map(fn ($review) => $this->publicFields($review)),
+            links: ['next' => $page->nextPageUrl(), 'prev' => $page->previousPageUrl()],
+            meta: ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(),
+                'per_page' => $page->perPage(), 'total' => $page->total()]
+        );
+    }
+
+    private function fields(Request $request): array|RedirectResponse
+    {
+        $validator = validator($request->all(), [
+            'so_sao' => ['required', 'integer', 'between:1,5'],
+            'noi_dung' => ['nullable', 'string', 'max:1000'],
         ]);
+        if (! $request->expectsJson() && $validator->fails()) {
+            return back()->withErrors($validator)->withInput($request->only('so_sao', 'noi_dung'));
+        }
+
+        return $validator->validate();
     }
 
     public function store(Request $request, SanPham $sanPham): JsonResponse|RedirectResponse
     {
+        $data = $this->fields($request);
+        if ($data instanceof RedirectResponse) {
+            return $data;
+        }
         $user = $request->user();
+        try {
+            $review = DB::transaction(function () use ($user, $sanPham, $data) {
+                $product = SanPham::lockForUpdate()->findOrFail($sanPham->id);
+                $this->checkVisible($product);
+                abort_if($product->danhGias()->where('user_id', $user->id)->exists(), 409);
+                abort_unless(app()->bound(DonHangServiceInterface::class), 403);
+                $item = app(DonHangServiceInterface::class)->timChiTietDonDaHoanTat($user, $product);
+                abort_unless($item, 403);
 
-        $validated = $request->validate([
-            'so_sao' => ['required', 'integer', 'between:1,5'],
-            'noi_dung' => ['nullable', 'string', 'max:1000'],
-        ], [
-            'so_sao.required' => 'Vui lòng chọn số sao đánh giá.',
-            'so_sao.between' => 'Điểm đánh giá phải từ 1 đến 5 sao.',
-            'noi_dung.max' => 'Nội dung đánh giá không được vượt quá 1000 ký tự.',
-        ]);
+                $review = new DanhGia($data);
+                $review->user()->associate($user);
+                $review->sanPham()->associate($product);
+                $review->chiTietDon()->associate($item);
+                $review->save();
 
-        $review = DB::transaction(function () use ($user, $sanPham, $validated) {
-            $exists = DanhGia::where('user_id', $user->id)
-                ->where('san_pham_id', $sanPham->id)
-                ->lockForUpdate()
-                ->exists();
-
-            if ($exists) {
-                abort(409, 'Bạn đã đánh giá sản phẩm này rồi.');
-            }
-
-            $helper = new ProductDetailController();
-            $orderItem = $helper->findCompletedOrderItem($user->id, $sanPham->id);
-
-            if (!$orderItem) {
-                abort(403, 'Chỉ khách hàng đã mua và hoàn tất đơn hàng chứa sản phẩm mới được đánh giá.');
-            }
-
-            return DanhGia::create([
-                'user_id' => $user->id,
-                'san_pham_id' => $sanPham->id,
-                'chi_tiet_don_id' => $orderItem->id,
-                'so_sao' => $validated['so_sao'],
-                'noi_dung' => $validated['noi_dung'] ?? null,
-            ]);
-        });
-
-        if ($request->expectsJson()) {
-            return response()->json([
-                'success' => true,
-                'message' => 'Gửi đánh giá thành công.',
-                'data' => $review->load('user:id,name'),
-            ], 201);
+                return $review;
+            });
+        } catch (UniqueConstraintViolationException) {
+            abort(409, 'Đánh giá đã tồn tại.');
         }
 
-        return back()->with('success', 'Cảm ơn bạn đã gửi đánh giá sản phẩm!');
+        return $this->respond($request, $review, 201);
     }
 
     public function update(Request $request, DanhGia $danhGia): JsonResponse|RedirectResponse
     {
-        abort_if((int) $danhGia->user_id !== (int) $request->user()->id, 403);
-
-        $validated = $request->validate([
-            'so_sao' => ['required', 'integer', 'between:1,5'],
-            'noi_dung' => ['nullable', 'string', 'max:1000'],
-        ]);
-
-        $danhGia->update([
-            'so_sao' => $validated['so_sao'],
-            'noi_dung' => $validated['noi_dung'] ?? null,
-        ]);
-
-        if ($request->expectsJson()) {
-            return response()->json([
-                'success' => true,
-                'message' => 'Cập nhật đánh giá thành công.',
-                'data' => $danhGia->fresh('user:id,name'),
-            ]);
+        Gate::authorize('update', $danhGia);
+        $data = $this->fields($request);
+        if ($data instanceof RedirectResponse) {
+            return $data;
         }
+        $review = DB::transaction(function () use ($danhGia, $data) {
+            $review = DanhGia::lockForUpdate()->findOrFail($danhGia->id);
+            Gate::authorize('update', $review);
+            $this->checkVisible($review->sanPham);
+            $evidence = $review->chiTietDon;
+            abort_unless($evidence && $evidence->san_pham_id == $review->san_pham_id &&
+                $evidence->donHang()->where('user_id', $review->user_id)->where('trang_thai', 'hoan_tat')->exists(), 403);
+            $review->update($data);
 
-        return back()->with('success', 'Đã cập nhật đánh giá của bạn.');
+            return $review;
+        });
+
+        return $this->respond($request, $review, 200);
+    }
+
+    private function respond(Request $request, DanhGia $review, int $status): JsonResponse|RedirectResponse
+    {
+        if (! $request->expectsJson()) {
+            return back()->with('success', 'Đã lưu đánh giá.');
+        }
+        $stats = $review->sanPham()->withAvg('danhGias', 'so_sao')->withCount('danhGias')->firstOrFail();
+
+        return ApiResponse::success($this->publicFields($review), 'Đã lưu đánh giá.', $status,
+            meta: ['rating' => (float) $stats->danh_gias_avg_so_sao, 'count' => $stats->danh_gias_count]);
     }
 }

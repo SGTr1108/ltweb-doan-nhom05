@@ -11,12 +11,13 @@ use App\Models\SanPham;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 
 class ProductCatalogService implements SanPhamServiceInterface
 {
-    private function publicProducts(): Builder
+    public function publicProducts(): Builder
     {
         return SanPham::hoatDong()
             ->whereHas('danhMuc', fn (Builder $category): Builder => $category->hoatDong())
@@ -34,7 +35,7 @@ class ProductCatalogService implements SanPhamServiceInterface
     public function laySanPhamLienQuan(SanPham $product, int $limit = 4): Collection
     {
         if ($limit < 1 || ! $product->exists || $product->trang_thai !== 'hoat_dong') {
-            return new Collection();
+            return new Collection;
         }
 
         return $this->publicProducts()
@@ -71,8 +72,7 @@ class ProductCatalogService implements SanPhamServiceInterface
             $fold = static function (string $text): string {
                 $text = preg_replace('/\p{M}+/u', '', mb_strtolower($text, 'UTF-8'));
 
-                return preg_replace_callback('/\p{Latin}+/u', static fn (array $match): string =>
-                    \Illuminate\Support\Str::ascii($match[0], 'vi') ?: $match[0], $text);
+                return preg_replace_callback('/\p{Latin}+/u', static fn (array $match): string => Str::ascii($match[0], 'vi') ?: $match[0], $text);
             };
             $products->getConnection()->getPdo()->sqliteCreateFunction('catalog_fold', $fold, 1);
             $products->whereRaw("catalog_fold(san_pham.ten) LIKE ? ESCAPE '!'", [$this->searchPattern($fold($keyword))]);
