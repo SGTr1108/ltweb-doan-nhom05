@@ -1,4 +1,8 @@
-# ĐỒ ÁN CUỐI KỲ – LTW01
+# LTW01 – Student Bookstore · Nhóm 05
+
+**Nhánh cá nhân `feature/catalog-payment-luy-v2` · 12/12/2026.** LU19 đạt QA nội bộ. LU02 còn thiếu Sandbox. LU14–LU18 mới nghiệm thu một phần end-to-end. Mục 3–5 mô tả phạm vi mục tiêu của nhóm.
+
+[Cài đặt](#14-cài-đặt-bản-local-mới) · [Bàn giao kỹ thuật](docs/development/catalog-payment-handoff.md) · [Kiểm thử và tiến độ](docs/testing/05-catalog-payment-qa.md) · [Tích hợp 13/12](docs/development/group-integration-checklist.md)
 
 ## Website bán sách và văn phòng phẩm cho sinh viên
 
@@ -16,7 +20,7 @@
 | Phiên bản Laravel đã kiểm tra | 12.74.0 |
 | Cơ sở dữ liệu nghiệp vụ | MariaDB |
 | Phiên bản tài liệu thiết kế | V2 |
-| Trạng thái | Đang phát triển nền tảng chung |
+| Trạng thái | Chờ tích hợp nhóm |
 
 ## 2. Giới thiệu và mục tiêu
 
@@ -184,7 +188,7 @@ Thông tin giao hàng được lưu tại thời điểm đặt hàng.
 | Frontend | Blade, HTML5, CSS3, Bootstrap 5 |
 | Icons | Bootstrap Icons |
 | Font chữ | Be Vietnam Pro |
-| JavaScript | Fetch API |
+| JavaScript | Axios 1.22.0 (frontend foundation, phiên bản trong package-lock.json) và Fetch API (tìm kiếm Catalog) |
 | Build | Vite |
 | Biểu đồ | Chart.js |
 | Thanh toán | MoMo Sandbox |
@@ -193,9 +197,7 @@ Thông tin giao hàng được lưu tại thời điểm đặt hàng.
 | Quản lý thư viện | Composer, npm |
 | Quản lý mã nguồn | Git, GitHub |
 
-Bootstrap, Chart.js, dịch vụ định tuyến và MoMo là
-các thành phần dự kiến tích hợp, chưa được xác nhận
-hoạt động tại thời điểm cập nhật tài liệu V2.
+Bootstrap và Vite đã build. Dashboard, định tuyến và Sandbox thật chờ xác minh khi tích hợp.
 
 ## 7. Kiến trúc hệ thống
 
@@ -261,9 +263,7 @@ không phải toàn bộ thư mục đã được tạo.
 
 ## 8. Thiết kế cơ sở dữ liệu
 
-Tên CSDL dự kiến:
-
-    ltw01_student_bookstore
+Tên mẫu local `ltw01_bookstore`. Kiểm thử MariaDB dành riêng `ltw01_bookstore_test`.
 
 Thiết kế gồm 21 bảng nghiệp vụ,
 không tính các bảng kỹ thuật của Laravel.
@@ -392,8 +392,8 @@ kiến trúc, phân quyền, CSRF và hợp đồng tích hợp.
 | 2 | Xác định đề tài và README V1 | Hoàn thành |
 | 3 | Chuyển đổi Laravel | Hoàn thành |
 | 4 | Phân tích và thiết kế V2 | Hoàn thành phạm vi thiết kế |
-| 5 | Xây dựng nền tảng chung | Đang thực hiện |
-| 6 | Phát triển chức năng cá nhân | Chờ nền tảng |
+| 5 | Xây dựng nền tảng chung | Đã có baseline |
+| 6 | Phát triển chức năng cá nhân | Catalog và MoMo đã có mã trên nhánh Lũy |
 | 7 | Tích hợp hệ thống | Chưa hoàn thành |
 | 8 | Kiểm thử và sửa lỗi | Chưa hoàn thành |
 | 9 | Triển khai HTTPS | Chưa hoàn thành |
@@ -409,189 +409,118 @@ kiến trúc, phân quyền, CSRF và hợp đồng tích hợp.
 Mức ưu tiên không làm thay đổi các yêu cầu bắt buộc
 của đề tài.
 
-## 13. Yêu cầu môi trường
+## 13. Môi trường đã đối chiếu ngày 12/12/2026
 
-- PHP 8.2 trở lên, tương thích Laravel 12.
-- Composer 2.
-- Git.
-- MariaDB.
-- Node.js tương thích Vite 7.
-- npm.
-- Trình duyệt web hiện đại.
+Dùng Git, XAMPP trên Windows và PowerShell. `php --ini` và `php -m` phải trỏ đúng PHP CLI. Máy kiểm thử dùng PHP 8.2.12, Composer 2.11.2, Node.js 26.14.0, npm 11.21.3 và MariaDB 10.4.32 (InnoDB, utf8mb4). Dùng PHP ≥8.2 tương thích lock, Composer 2 và Node `^20.19.0 || >=22.12.0` theo Vite.
 
-PHP extensions cần thiết:
+Bật PDO, pdo_mysql, pdo_sqlite, OpenSSL, Mbstring, Ctype, DOM, XML, SimpleXML, XMLReader/Writer, Fileinfo, Tokenizer, cURL, Filter, Hash, JSON, PCRE và Session. Zip hỗ trợ cài gói. Kiểm tra lại bằng `composer check-platform-reqs`. Lock files ghi Laravel 12.74.0, Bootstrap 5.3.9, Bootstrap Icons 1.13.2, Be Vietnam Pro 5.3.0, Chart.js 4.6.2 và Vite 7.3.8.
 
-PDO, PDO SQLite, PDO MySQL, OpenSSL, Mbstring,
-Ctype, DOM, XML, Fileinfo, Tokenizer, cURL và Zip.
+## 14. Cài đặt bản local mới
 
-### Môi trường đã kiểm tra
-
-| Thành phần | Phiên bản |
-|---|---|
-| PHP | 8.2.12 |
-| Composer | 2.11.2 |
-| Laravel | 12.74.0 |
-| MariaDB Server | 10.4.32 |
-| Node.js | 26.13.1 |
-| npm | 11.20.0 |
-
-Khả năng build Frontend thực tế sẽ được xác nhận
-ở bước 5.9.
-
-## 14. Hướng dẫn cài đặt
-
-### 14.1. Clone repository
-
-```bash
-git clone https://github.com/SGTr1108/ltweb-doan-nhom05.git
-cd ltweb-doan-nhom05
-git switch main
-```
-
-### 14.2. Cài thư viện PHP
-
-```bash
-composer install
-```
-
-### 14.3. Tạo cấu hình môi trường
-
-Windows PowerShell:
+Các bước dưới dành cho bản sao mới sau khi nhánh đã được chia sẻ. Kiểm tra `git log -1` và commit được bàn giao. Bản remote có thể chưa chứa checkpoint local. Trên XAMPP bật MariaDB, mở PowerShell trong thư mục cha chưa có bản sao.
 
 ```powershell
-if (-not (Test-Path .env)) {
-    Copy-Item .env.example .env
-}
+git clone --branch feature/catalog-payment-luy-v2 https://github.com/SGTr1108/ltweb-doan-nhom05.git
+Set-Location ltweb-doan-nhom05
+composer install
+composer check-platform-reqs
+npm.cmd ci
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Linux/macOS:
+Trên Linux/macOS, dùng `cd` thay cho `Set-Location` và `npm` thay cho `npm.cmd`. Thay dòng `Copy-Item` của Windows PowerShell bằng lệnh sau trong thư mục gốc dự án.
 
 ```bash
 test -f .env || cp .env.example .env
 ```
 
-### 14.4. Tạo APP_KEY
-
-Chỉ thực hiện đối với môi trường mới chưa có APP_KEY:
-
-```bash
-php artisan key:generate
-```
-
-### 14.5. Kiểm tra bộ khung Laravel hiện tại
-
-Trong giai đoạn chưa hoàn thành nền tảng nghiệp vụ,
-có thể sử dụng SQLite để kiểm tra bộ khung.
-
-Cấu hình .env:
+Cả hai cách đều giữ nguyên tệp `.env` đã có. Chỉ chạy `php artisan key:generate` khi cài mới và APP_KEY còn trống. Không thay khóa đang dùng vì token hoàn tiền cần giải mã. Điền DB_USERNAME và DB_PASSWORD riêng trong .env. Dùng tài khoản tối thiểu phù hợp từng tác vụ. Bỏ DB_URL và kiểm tra biến hệ thống không ghi đè cấu hình.
 
 ```dotenv
-DB_CONNECTION=sqlite
-```
-
-Windows PowerShell:
-
-```powershell
-if (-not (Test-Path database/database.sqlite)) {
-    New-Item -ItemType File -Path database/database.sqlite
-}
-```
-
-Linux/macOS:
-
-```bash
-touch database/database.sqlite
-```
-
-```bash
-php artisan migrate
-php artisan test
-```
-
-### 14.6. CSDL MariaDB nghiệp vụ
-
-Thực hiện sau khi nền tảng migration và seeder
-được xây dựng và kiểm thử.
-
-Cấu hình dự kiến:
-
-```dotenv
+APP_ENV=local
+APP_URL=http://127.0.0.1:8000
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
 DB_PORT=3306
-DB_DATABASE=ltw01_student_bookstore
-DB_USERNAME=YOUR_DB_USERNAME
-DB_PASSWORD=YOUR_DB_PASSWORD
+DB_DATABASE=ltw01_bookstore
+DB_CHARSET=utf8mb4
+DB_COLLATION=utf8mb4_unicode_ci
+DB_TIMEZONE=+00:00
 ```
 
-Không sử dụng thông tin đăng nhập mẫu làm mật khẩu thật.
+**Chỉ khởi tạo trên CSDL trống, mới được cấp riêng cho bản sao này.** `ltw01_bookstore` là tên mẫu của foundation. Nếu đã có dữ liệu, dừng và dùng tên mới được duyệt. Xác minh host, tên cấu hình, `SELECT DATABASE()` và danh sách bảng bằng kết nối của ứng dụng trước khi chạy. Không dùng CSDL development hiện có, test dùng chung hoặc production cho bước này.
 
-Không chạy migrate:fresh trên CSDL chứa dữ liệu
-cần bảo toàn.
-
-### 14.7. Frontend
-
-Thực hiện sau khi cấu hình Frontend dùng chung
-được hoàn thành ở bước 5.9.
-
-```bash
-npm ci
-npm run build
-```
-
-npm ci chỉ sử dụng khi package-lock.json đã tồn tại
-và được đồng bộ với package.json.
-
-### 14.8. Khởi động website
-
-```bash
+```powershell
+php artisan migrate
+php artisan db:seed
+php artisan storage:link
+npm.cmd run build
+php artisan route:list --except-vendor
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-- Trang chủ: http://127.0.0.1:8000
-- Health Check: http://127.0.0.1:8000/up
+Mở [trang chủ local](http://127.0.0.1:8000/) và [health check](http://127.0.0.1:8000/up). Dừng bằng Ctrl+C. Không phục vụ thư mục gốc qua Apache, chỉ trỏ tới `public/`. Không reset CSDL có dữ liệu.
 
-Dừng máy chủ bằng Ctrl+C.
+## 15. Demo local và testing
 
-## 15. Tài khoản kiểm thử
+[DatabaseSeeder](database/seeders/DatabaseSeeder.php) giới hạn local/testing. [UserSeeder](database/seeders/UserSeeder.php) tạo Admin `admin@example.test` và Customer `customer1@example.test` đến `customer5@example.test`. Xem mật khẩu demo tại seeder. Không seed tài khoản hoặc dùng mật khẩu demo trên production. Auth chờ tích hợp Trâm.
 
-Dự kiến cung cấp:
+## 16. Route trên nhánh cá nhân
 
-| Vai trò | Số lượng dự kiến | Trạng thái |
-|---|---:|---|
-| Admin | 1 | Chờ Seeder |
-| Customer | 5 | Chờ Seeder |
+| Phương thức và đường dẫn | Phạm vi đã kiểm tra |
+|---|---|
+| GET `/`, `/san-pham` | PG01, PG02 công khai, GET và Fetch nội bộ |
+| GET `/api/v1/san-pham`, `/api/v1/san-pham/{id}` | API01–02, dữ liệu public |
+| POST `/thanh-toan/momo/khoi-tao` | API14, Customer chủ đơn |
+| POST `/thanh-toan/momo/ipn` | API15, xác minh chữ ký |
+| GET `/thanh-toan/momo/return`, `/thanh-toan/ket-qua` | API16 và PG11, chỉ chủ đơn xem dữ liệu riêng |
+| POST `/admin/giao-dich/{id}/hoan-tien/operation` | API17, Admin lấy mã |
+| POST `/admin/giao-dich/{id}/hoan-tien` | API17, Admin xác nhận yêu cầu |
 
-Thông tin tài khoản demo sẽ được cập nhật sau khi
-Seeder được xây dựng và kiểm thử.
+MoMo mới kiểm tra nội bộ với gateway giả lập. Chi tiết HTML PG03, auth, giỏ hàng, checkout và quản trị chờ tích hợp. [Sitemap](docs/design/01-sitemap.md) mô tả đích V2. Chưa có URL production được xác minh.
 
-Không sử dụng tài khoản demo cho dữ liệu thật.
+### Chạy kiểm thử PowerShell
 
-## 16. Bảng chức năng và URL dự kiến
+Từ gốc dự án đã build, dùng **cửa sổ PowerShell mới riêng cho kiểm thử**. Đóng cửa sổ sau khi chạy để bỏ mọi biến tạm. Dừng nếu config cache tồn tại, .env.testing hoặc biến ngoài ghi đè kết nối. Kiểm tra từng exit code. Không chạy worker trong cửa sổ này.
 
-| Chức năng | URL | Quyền |
-|---|---|---|
-| Trang chủ | / | Công khai |
-| Danh sách sản phẩm | /san-pham | Công khai |
-| Chi tiết sản phẩm | /san-pham/:slug | Công khai |
-| Giỏ hàng | /gio-hang | Guest, Customer |
-| Đăng nhập | /dang-nhap | Guest |
-| Đăng ký | /dang-ky | Guest |
-| Liên hệ | /lien-he | Công khai |
-| Đặt hàng | /dat-hang | Customer |
-| Đơn hàng | /don-hang | Customer |
-| Tài khoản | /tai-khoan | Customer |
-| Quản trị | /admin | Admin |
-| API sản phẩm | /api/v1/san-pham | Công khai |
-| API giỏ hàng | /api/v1/gio-hang | Theo nghiệp vụ |
-| API đánh giá | /api/v1/san-pham/:id/danh-gia | Theo phương thức |
-| API phí giao hàng | /api/v1/giao-hang/tinh-phi | Customer |
-| API thống kê | /api/v1/admin/thong-ke | Admin |
-| MoMo IPN | /thanh-toan/momo/ipn | Xác minh chữ ký |
-| MoMo Return | /thanh-toan/momo/return | Theo nghiệp vụ |
+```powershell
+if (Test-Path bootstrap/cache/config.php) { throw 'Config cache' }
+$env:APP_ENV='testing'
+$env:DB_URL=''
+$env:DB_CONNECTION='sqlite'
+$env:DB_DATABASE=':memory:'
+$env:SESSION_DRIVER='array'
+$env:CACHE_STORE='array'
+$env:QUEUE_CONNECTION='sync'
+$env:LU08_MARIADB_TEST=''
+$env:LU16_MARIADB_TEST=''
+php vendor/bin/phpunit --exclude-group mariadb-search --exclude-group mariadb-filter --exclude-group mariadb-payment --fail-on-skipped --fail-on-empty-test-suite
+if ($LASTEXITCODE) { throw 'SQLite' }
+```
 
-Đây là bảng URL định hướng V2, chưa phải danh sách
-route đã triển khai.
+Chạy tiếp phần sau **chỉ khi đã được cấp CSDL test riêng có cấu trúc tương ứng**. Dùng quyền DML tối thiểu trên bảng cần thiết. Cả cấu hình và `SELECT DATABASE()` phải là `ltw01_bookstore_test`. Xác nhận `VERSION()` có MariaDB, driver mysql/mariadb, InnoDB và ghi số dòng cùng SHA-256 dữ liệu theo [quy trình QA](docs/testing/05-catalog-payment-qa.md) trước và sau từng nhóm. `ProductSearchTest` yêu cầu LU08, `MoMoMariaDbTest` yêu cầu LU16 và kiểm tra cả hai kết nối. Các test rollback transaction. Không DDL, seed hay truncate trong lượt này.
+
+```powershell
+if ($env:APP_ENV -ne 'testing' -or $env:DB_URL -or (Test-Path bootstrap/cache/config.php)) { throw 'Guard' }
+$env:DB_CONNECTION='mysql'
+$env:DB_DATABASE='ltw01_bookstore_test'
+$env:LU08_MARIADB_TEST='1'
+$env:LU16_MARIADB_TEST='1'
+php vendor/bin/phpunit --group mariadb-search --fail-on-skipped --fail-on-empty-test-suite
+if ($LASTEXITCODE) { throw 'Search' }
+php vendor/bin/phpunit --group mariadb-filter --fail-on-skipped --fail-on-empty-test-suite
+if ($LASTEXITCODE) { throw 'Filter' }
+php vendor/bin/phpunit --group mariadb-payment --fail-on-skipped --fail-on-empty-test-suite
+if ($LASTEXITCODE) { throw 'Payment' }
+```
+
+### MoMo, scheduler và worker
+
+LU02 BLOCKED. [config/momo.php](config/momo.php) đọc `MOMO_PARTNER_CODE`, `MOMO_ACCESS_KEY`, `MOMO_SECRET_KEY`, `MOMO_REDIRECT_URL` và `MOMO_IPN_URL`. Cấp qua môi trường riêng. Callback HTTPS phải kết thúc bằng route return và ipn trên. Gateway đang trỏ Sandbox, chưa tích hợp production.
+
+Chỉ vận hành trên môi trường tích hợp được phê duyệt sau khi xác minh database, cache, queue, kết nối gateway và dữ liệu cần xử lý. Dùng `QUEUE_CONNECTION=database` và cache hỗ trợ khóa dùng chung. Kiểm tra `php artisan schedule:list`. Chạy `php artisan schedule:work` ở terminal riêng hoặc dùng cron gọi `php artisan schedule:run` mỗi phút, tránh chạy cả hai. Terminal worker dùng `php artisan queue:work database --timeout=45 --tries=3`. Xem `php artisan queue:failed`, kiểm tra E19 và gateway trước khi xử lý job lỗi. Giám sát backlog và restart worker sau deploy. Không chạy các lệnh vận hành trên DB development.
+
+HTTP connect 5 giây, HTTP 30 giây, job 45 giây, retry_after mặc định 90 giây, 3 lần thử, backoff 60/180 giây. Unique lock 600 giây có thể hết khi chờ lâu. Vẫn phải kiểm idempotency tại DB và xác minh cấu hình thực trên hosting.
 
 ## 17. Danh mục tài liệu thiết kế
 
@@ -634,21 +563,7 @@ Các tài liệu sau được xây dựng trong bước 5.2.
 
 ## 18. Kiểm thử và tiêu chí nghiệm thu
 
-### Kết quả kiểm tra nền tảng
-
-| Nội dung | Kết quả |
-|---|---|
-| Git và repository | Pass |
-| Composer Platform Requirements | Pass |
-| Laravel mặc định | Hoạt động |
-| Migration mặc định SQLite | 3/3 |
-| Bộ kiểm thử Laravel mặc định | 2/2 Pass |
-| HTTP trang chủ | 200 |
-| HTTP Health Check | 200 |
-| Kết nối MariaDB Server | Pass |
-| Frontend Build | Chưa thực hiện |
-| Laravel kết nối MariaDB nghiệp vụ | Chưa thực hiện |
-| Kiểm thử nghiệp vụ LTW01 | Chưa hoàn thành |
+Xem [báo cáo QA](docs/testing/05-catalog-payment-qa.md) cho 229 test và giới hạn nghiệm thu. NFR03 còn PG03.
 
 ### Tiêu chí nghiệm thu
 
@@ -673,6 +588,7 @@ và minh chứng thực tế.
 
 - Không commit .env, APP_KEY hoặc khóa bí mật.
 - Không commit vendor/, node_modules/ hoặc dữ liệu local.
+- Không commit tệp sinh ra khi build. Vite tạo `public/build/` khi chạy `npm run build`. Thư mục này đã được loại khỏi Git trong `.gitignore`.
 - Commit các tệp khóa thư viện cần thiết.
 - Kiểm tra dữ liệu ở phía máy chủ.
 - Sử dụng Eloquent hoặc truy vấn có tham số.
@@ -697,7 +613,7 @@ và minh chứng thực tế.
 |---|---|
 | Repository GitHub | Đã có |
 | Website HTTPS | Chưa triển khai |
-| Dữ liệu demo | Chờ Seeder |
+| Dữ liệu demo | Có seeder local/testing |
 | Báo cáo PDF | Chưa hoàn thành |
 | Video YouTube | Chưa thực hiện |
 | Minh chứng kiểm thử | Đang xây dựng |
@@ -722,116 +638,6 @@ Phải xác minh MoMo Sandbox, dịch vụ định tuyến và hosting HTTPS/cro
 
 ## Shared Foundation V2
 
-Status: development foundation ready for feature implementation.
+Baseline foundation ghi 12 enum, 20 model, 25 migration, 12 lớp seeder, 4 middleware, 9 module route, 6 DTO, 7 service interface, 10 IC và 17 mẫu API. Dữ liệu mẫu dự kiến gồm 6 user, 45 sản phẩm, 20 đơn, 15 đánh giá, 5 danh mục, 10 học phần và 6 coupon. LU20 không chạy seed lại.
 
-### Technology stack
-
-- Laravel 12, PHP 8.2+
-- MariaDB 10.4+
-- Blade, Bootstrap 5.3, Bootstrap Icons
-- Be Vietnam Pro (local fonts)
-- JavaScript Fetch, Axios, Chart.js, Vite
-
-### Local installation
-
-Requirements: PHP, Composer, Node.js, npm, MariaDB and Git.
-
-    composer install
-    npm ci
-    cp .env.example .env
-    php artisan key:generate
-
-On Windows PowerShell, use:
-
-    npm.cmd ci
-    Copy-Item .env.example .env
-
-Create two separate MariaDB databases:
-
-- ltw01_bookstore
-- ltw01_bookstore_test
-
-Configure the local .env file:
-
-    APP_ENV=local
-    APP_DEBUG=true
-    APP_URL=http://127.0.0.1:8000
-    DB_CONNECTION=mysql
-    DB_HOST=127.0.0.1
-    DB_PORT=3306
-    DB_DATABASE=ltw01_bookstore
-    DB_USERNAME=YOUR_LOCAL_DB_USER
-    DB_PASSWORD=YOUR_LOCAL_DB_PASSWORD
-    DB_TIMEZONE=+00:00
-
-Use a dedicated database account with access limited to the project databases.
-
-After verifying the database connection:
-
-    php artisan migrate
-    php artisan db:seed
-    php artisan storage:link
-    npm run build
-    php artisan test
-    php artisan serve
-
-Use npm.cmd instead of npm in Windows PowerShell when required.
-
-Local application: http://127.0.0.1:8000
-
-### Development seed data
-
-- 6 users
-- 45 products
-- 20 orders
-- 15 reviews
-- 5 categories
-- 10 courses
-- 6 coupons
-
-Demo accounts:
-
-| Role | Email |
-|---|---|
-| Admin | admin@example.test |
-| Customer | customer1@example.test |
-| Customer | customer2@example.test |
-| Customer | customer3@example.test |
-| Customer | customer4@example.test |
-| Customer | customer5@example.test |
-
-See UserSeeder.php for the development-only demo password.
-
-Demo accounts must never be seeded into production.
-Login pages are implemented in the authentication feature branch.
-
-### Shared foundation verification
-
-- 12 enums
-- 20 models
-- 25 migrations
-- 12 seeder classes
-- 4 middleware classes
-- 9 route modules
-- 6 DTOs
-- 7 service interfaces
-- 10 integration contract declarations
-- 17 API request templates
-- 54 automated tests passed, 261 assertions
-
-The route modules and service interfaces are implementation boundaries.
-They do not mean all business endpoints are operational.
-
-### Team development
-
-Read before implementing features:
-
-- [Foundation handoff](docs/development/shared-foundation-handoff.md)
-- [Task assignment](docs/analysis/06-task-assignment.md)
-- [Database schema](docs/design/04-database-schema.md)
-- [Integration contracts](docs/design/06-integration-contracts.md)
-- [API specification](docs/api/api-specification.md)
-- [Integration testing](docs/testing/04-integration-testing.md)
-
-Never commit .env, credentials, session cookies, gateway secrets,
-vendor, node_modules or generated build files.
+Giữ mốc lịch sử 54 test và 261 assertions trong [bàn giao nền tảng](docs/development/shared-foundation-handoff.md). Xem [hướng dẫn tích hợp gốc](docs/testing/04-integration-testing.md) và [kế hoạch triển khai](docs/deployment/deployment-plan.md). Các bước cài đặt hiện hành tập trung tại mục 13–16.
