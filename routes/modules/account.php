@@ -1,21 +1,17 @@
 <?php
 
-/*
-|--------------------------------------------------------------------------
-| Account, Product Detail and Public Pages - Tram
-|--------------------------------------------------------------------------
-| PG03, PG07, PG08, PG14-PG18
-|
-| GET /san-pham/{slug}
-| GET /gioi-thieu
-| GET /lien-he
-| GET /tai-khoan
-| GET /tai-khoan/doi-mat-khau
-| GET /tai-khoan/dia-chi
-| GET /tai-khoan/dia-chi/them
-| GET /tai-khoan/dia-chi/{id}/sua
-|
-| Account: auth, active, customer.
-| Contact submission: guest/customer, throttle:contact.
-| Address operations require ownership checks.
-*/
+use App\Http\Controllers\Account\AddressController;
+use App\Http\Controllers\Account\ProfileController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware(['auth'])->prefix('tai-khoan')->name('account.')->group(function () {
+    Route::get('/', [ProfileController::class, 'edit'])->name('profile');
+    Route::put('/', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('/doi-mat-khau', [ProfileController::class, 'updatePassword'])->name('password.update');
+
+    Route::get('/dia-chi', [AddressController::class, 'index'])->name('addresses.index');
+    Route::post('/dia-chi', [AddressController::class, 'store'])->name('addresses.store');
+    Route::put('/dia-chi/{diaChi}', [AddressController::class, 'update'])->name('addresses.update');
+    Route::delete('/dia-chi/{diaChi}', [AddressController::class, 'destroy'])->name('addresses.destroy');
+    Route::patch('/dia-chi/{diaChi}/mac-dinh', [AddressController::class, 'setDefault'])->name('addresses.default');
+});
