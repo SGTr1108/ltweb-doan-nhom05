@@ -243,7 +243,7 @@ class ProductIndexTest extends TestCase
         $large->assertOk();
         $this->assertCount(1, $this->cardTitles($small));
         $this->assertCount(12, $this->cardTitles($large));
-        $this->assertCount(2, $smallQueries);
+        $this->assertCount(4, $smallQueries);
         $this->assertCount(count($smallQueries), $largeQueries);
         $aggregateQueries = array_values(array_filter($largeQueries, fn (string $query): bool => str_contains($query, 'avg(')));
         $this->assertCount(1, $aggregateQueries);
@@ -278,6 +278,92 @@ class ProductIndexTest extends TestCase
             ->assertDontSee($sql)->assertDontSee($detail)
             ->assertDontSee('confidential_table')->assertDontSee('Stack trace')
             ->assertDontSee('QueryException');
+    }
+
+    public function test_oldest_first_is_stable_across_filtered_pages(): void
+    {
+        $category = $this->category();
+        $time = now();
+        $ids = [];
+        for ($i = 0; $i < 13; $i++) {
+            $ids[] = $this->product($category, 'book-'.$i, ['created_at' => $time])->id;
+        }
+        $first = $this->get('/san-pham?sort=old&gia_min=0')->assertOk()->viewData('products');
+        $this->assertSame(array_slice($ids, 0, 12), $first->getCollection()->modelKeys());
+        $this->assertStringContainsString('gia_min=0&sort=old&page=2', $first->nextPageUrl());
+        $this->assertSame([$ids[12]], $this->get($first->nextPageUrl())->viewData('products')->getCollection()->modelKeys());
+        foreach (['sort=old%00', 'sort[]=old', 'sort=id+desc', 'page=-1', 'page=0', 'page[]=1', 'page=9999999999999999999'] as $query) {
+            $this->get('/san-pham?'.$query)->assertStatus(422)->assertSee('catalog-'.substr($query, 0, 4).'-error');
+        }
+    }
+
+    public function test_related_cards_use_one_query_and_live_review_aggregates(): void
+    {
+        $service = app(\App\Contracts\SanPhamServiceInterface::class);
+        $category = $this->category();
+        $main = $this->product($category, 'main');
+        $hidden = $this->product($this->category('vo_hieu_hoa'), 'hidden');
+        $this->product($category, 'disabled', ['trang_thai' => 'vo_hieu_hoa']);
+        $empty = $this->product($category, 'empty');
+        $stock = $this->product($category, 'stock', ['so_luong_ton' => 1]);
+        $this->review($stock, 3);
+        $this->review($stock, 5);
+        $this->assertTrue($service->laySanPhamLienQuan($hidden)->isEmpty());
+        DB::enableQueryLog();
+        $cards = $service->laySanPhamLienQuan($main);
+        $this->assertSame([$stock->id, $empty->id], $cards->modelKeys());
+        $this->assertSame(4.0, (float) $cards[0]->danh_gias_avg_so_sao);
+        $this->assertSame(2, $cards[0]->danh_gias_count);
+        $this->assertNull($cards[1]->danh_gias_avg_so_sao);
+        $this->assertCount(1, DB::getQueryLog());
+        DB::disableQueryLog();
+        DB::table('danh_gia')->where('san_pham_id', $stock->id)->where('so_sao', 3)->update(['so_sao' => 1]);
+        $this->assertSame(3.0, (float) $service->laySanPhamLienQuan($main, 1)->sole()->danh_gias_avg_so_sao);
+        foreach (range(1, 4) as $i) {
+            $this->product($category, 'extra-'.$i);
+        }
+        $this->assertCount(4, $service->laySanPhamLienQuan($main, 10));
+    }
+
+    public function test_api_search_pagination_detail_and_public_scope(): void
+    {
+        $category = $this->category();
+        $course = \App\Models\HocPhan::create(['ten' => 'Web', 'ma_hoc_phan' => 'HP01']);
+        $hidden = $this->product($this->category('vo_hieu_hoa'), 'hidden');
+        $disabled = $this->product($category, 'disabled', ['trang_thai' => 'vo_hieu_hoa']);
+        foreach (range(1, 13) as $i) {
+            $book = $this->product($category, 'book-'.$i, ['ten' => 'Đồ họa '.$i]);
+            $book->hocPhans()->attach($course);
+        }
+        $this->review($book, 4);
+        $base = '/api/v1/san-pham';
+        $this->getJson($base)->assertJsonPath('meta.total', 13);
+        $this->getJson($base.'?q='.rawurlencode('📚'))->assertOk()->assertJsonCount(0, 'data');
+        $first = $this->getJson($base.'?q=DO+HOA&hoc_phan=hp01&sort=old&gia_min=0&extra=secret')
+            ->assertOk()->assertJsonPath('success', true)->assertJsonCount(12, 'data')
+            ->assertJsonPath('data.0.rating', null)->assertJsonPath('data.0.count', 0)
+            ->assertJsonPath('meta.per_page', 12)->assertDontSee('secret');
+        $this->assertStringContainsString('hoc_phan=HP01', $first->json('links.next'));
+        $this->getJson($first->json('links.next'))->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $book->id)->assertJsonPath('data.0.rating', 4);
+        $this->getJson($base.'/'.$book->id)->assertOk()->assertJsonPath('data.hoc_phan.0.ma_hoc_phan', 'HP01')
+            ->assertJsonCount(4, 'data.lien_quan')->assertJsonPath('data.con_hang', false)
+            ->assertDontSee('so_luong_ton')->assertDontSee('trang_thai')->assertDontSee('pivot')->assertDontSee('user_id');
+        foreach ([$hidden->id, $disabled->id, '999999', 'abc'] as $id) {
+            $this->get($base.'/'.$id)->assertNotFound()->assertJsonPath('error', 'NOT_FOUND');
+        }
+        $this->get($base.'?q[]=1&sort=id+desc&page=0&gia_min=%00&hoc_phan=%FF')
+            ->assertStatus(422)->assertJsonPath('error', 'VALIDATION_ERROR')
+            ->assertJsonValidationErrors(['q', 'sort', 'page', 'gia_min', 'hoc_phan'])->assertDontSee('trace');
+    }
+
+    public function test_api_read_limit_is_shared_by_list_and_detail(): void
+    {
+        for ($i = 0; $i < 120; $i++) {
+            $this->getJson('/api/v1/san-pham?page=0')->assertStatus(422);
+        }
+        $this->getJson('/api/v1/san-pham/1')->assertStatus(429)->assertHeader('Retry-After')
+            ->assertJsonPath('error', 'TOO_MANY_REQUESTS');
     }
 
     private function category(string $status = 'hoat_dong'): DanhMuc
@@ -365,7 +451,7 @@ class ProductIndexTest extends TestCase
         $queries = array_map(fn (string $query): string => str_replace('"', '', strtolower($query)), $queries);
         $catalog = array_values(array_filter(
             $queries,
-            fn (string $query): bool => preg_match('/\b(?:from|join) (?:san_pham|danh_muc|danh_gia)\b/', $query) === 1
+            fn (string $query): bool => preg_match('/\b(?:from|join) (?:san_pham|danh_muc|danh_gia|hoc_phan)\b/', $query) === 1
         ));
 
         return [$response, $catalog];

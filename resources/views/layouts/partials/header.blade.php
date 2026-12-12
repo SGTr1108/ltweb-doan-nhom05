@@ -16,6 +16,11 @@
                 <form action="{{ url('/san-pham') }}"
                       method="GET"
                       role="search">
+                    @if(request()->routeIs('catalog.index'))
+                        @foreach(($catalogFilters ?? []) + ($sortQuery ?? []) as $field => $value)
+                            <input type="hidden" name="{{ $field }}" value="{{ $value }}">
+                        @endforeach
+                    @endif
                     <div class="input-group">
                         <label for="header-search" class="visually-hidden">
                             Tìm kiếm sách

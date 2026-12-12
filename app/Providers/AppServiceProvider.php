@@ -13,7 +13,10 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        $this->app->bind(
+            \App\Contracts\SanPhamServiceInterface::class,
+            \App\Services\ProductCatalogService::class
+        );
     }
 
     public function boot(): void

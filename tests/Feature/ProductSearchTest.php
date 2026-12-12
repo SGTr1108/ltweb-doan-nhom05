@@ -77,6 +77,7 @@ class ProductSearchTest extends TestCase
         config(['app.debug' => false]);
         $catalog = $this->mock(ProductCatalogService::class);
         $catalog->allows('paginate')->andReturn(new LengthAwarePaginator([], 0, 12));
+        $catalog->shouldReceive('filterOptions')->once()->andReturn(['catalogCategories' => [], 'catalogCourses' => []]);
 
         // The percent-encoded byte sequence is sent through the real HTTP request pipeline.
         $response = $this->get('/san-pham?'.$query, ['Accept' => 'text/html']);
@@ -178,14 +179,22 @@ class ProductSearchTest extends TestCase
         $connection = DB::connection();
         $this->assertSame('sqlite', $connection->getDriverName());
         $this->assertSame(':memory:', $connection->getDatabaseName());
+        // Compile the production dialect in pretend mode, retaining only the in-memory PDO.
+        $connection = new \Illuminate\Database\MySqlConnection(
+            $connection->getPdo(), ':memory:', '', ['driver' => 'mysql']
+        );
+        config(['database.connections.catalog_sql' => ['driver' => 'catalog_sql']]);
+        DB::extend('catalog_sql', fn () => $connection);
         $executions = [];
         $connection->beforeExecuting(function (string $sql, array $bindings) use (&$executions): void {
             $executions[] = [$sql, $bindings];
         });
         $service = app(ProductCatalogService::class);
 
-        $connection->pretend(fn () => $service->paginate("Đo\u{0302}\u{0300} %_! O'Reilly\\tail"));
-        $connection->pretend(fn () => $service->paginate('một từ khóa khác'));
+        DB::usingConnection('catalog_sql', function () use ($connection, $service): void {
+            $connection->pretend(fn () => $service->paginate("Đo\u{0302}\u{0300} %_! O'Reilly\\tail"));
+            $connection->pretend(fn () => $service->paginate('một từ khóa khác'));
+        });
 
         $this->assertCount(2, $executions);
         [$first, $second] = $executions;
@@ -295,15 +304,52 @@ class ProductSearchTest extends TestCase
         $this->assertSame(14, $pageTwo->viewData('products')->total());
         parse_str((string) parse_url($next, PHP_URL_QUERY), $query);
         $this->assertSame(['q' => $keyword, 'page' => '2'], $query);
-        $this->assertCount(2, $smallSql);
+        $this->assertCount(4, $smallSql);
         $this->assertCount(count($smallSql), $largeSql);
         $this->assertMatchesRegularExpression('/avg\(.*count\(\*\).*order by `created_at` desc, `id` desc/s', implode("\n", $largeSql));
+    }
+
+    #[Group('mariadb-filter')]
+    public function test_combined_filters_recover_after_validation_on_mariadb(): void
+    {
+        $this->beginMariaDbFixture();
+        $category = $this->category();
+        $course = \App\Models\HocPhan::create(['ten' => 'Web', 'ma_hoc_phan' => strtoupper($category->slug)]);
+        $match = $this->product($category, 'Đồ họa');
+        $match->hocPhans()->attach($course);
+        $this->product($category, 'Đồ họa');
+        $this->product($category, 'Khác')->hocPhans()->attach($course);
+        $query = ['q' => 'DO HOA', 'danh_muc' => $category->id, 'hoc_phan' => $category->slug, 'gia_min' => 125000];
+        $this->get(route('catalog.index', $query + ['gia_max' => 1]))->assertStatus(422)
+            ->assertSee('value="DO HOA"', false)->assertSee('value="'.$course->ma_hoc_phan.'" selected', false);
+        $page = $this->get(route('catalog.index', $query + ['gia_max' => 125000]))->assertOk();
+        $this->assertSame([$match->id], $page->viewData('products')->getCollection()->modelKeys());
+    }
+
+    #[Group('mariadb-filter')]
+    public function test_mariadb_api_sort_and_canonical_pagination(): void
+    {
+        $this->beginMariaDbFixture();
+        $category = $this->category();
+        $course = \App\Models\HocPhan::create(['ten' => 'Web', 'ma_hoc_phan' => strtoupper($category->slug)]);
+        $time = now();
+        foreach (range(1, 13) as $i) {
+            $book = $this->product($category, 'Đồ họa '.$i, ['created_at' => $time]);
+            $book->hocPhans()->attach($course);
+        }
+        $first = $this->getJson('/api/v1/san-pham?q=do+hoa&sort=old&gia_min=0&danh_muc='.$category->id.'&hoc_phan='.$category->slug)
+            ->assertOk()->assertJsonCount(12, 'data');
+        $this->assertStringContainsString('hoc_phan='.$course->ma_hoc_phan, $first->json('links.next'));
+        $this->getJson($first->json('links.next'))->assertOk()->assertJsonPath('data.0.id', $book->id);
+        $this->getJson('/api/v1/san-pham/'.$book->id)->assertOk()->assertJsonCount(4, 'data.lien_quan');
     }
 
     private function mockSearch(?string $keyword, array $items, ?int $total = null, int $page = 1): void
     {
         $paginator = new LengthAwarePaginator($items, $total ?? count($items), 12, $page, ['path' => url('/san-pham')]);
-        $this->mock(ProductCatalogService::class)->shouldReceive('paginate')->once()->with($keyword)->andReturn($paginator);
+        $catalog = $this->mock(ProductCatalogService::class);
+        $catalog->shouldReceive('paginate')->once()->with($keyword)->andReturn($paginator);
+        $catalog->shouldReceive('filterOptions')->once()->andReturn(['catalogCategories' => [], 'catalogCourses' => []]);
     }
 
     private function card(string $name): SanPham
@@ -405,6 +451,6 @@ class ProductSearchTest extends TestCase
             $connection->flushQueryLog();
         }
 
-        return [$response, array_filter($queries, fn (string $sql): bool => preg_match('/\b(?:from|join) `?(?:san_pham|danh_muc|danh_gia)`?\b/i', $sql) === 1)];
+        return [$response, array_filter($queries, fn (string $sql): bool => preg_match('/\b(?:from|join) `?(?:san_pham|danh_muc|danh_gia|hoc_phan)`?\b/i', $sql) === 1)];
     }
 }

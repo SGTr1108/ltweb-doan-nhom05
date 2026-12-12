@@ -19,7 +19,7 @@
 @adminCsrf = REPLACE_LOCALLY
 
 ### API01 - Product list
-GET {{baseUrl}}/api/v1/san-pham?q=lap%20trinh&gia_min=50000&gia_max=150000&page=1
+GET {{baseUrl}}/api/v1/san-pham?q=lap%20trinh&gia_min=50000&gia_max=150000&sort=old&page=1
 Accept: application/json
 
 ### API02 - Product detail
