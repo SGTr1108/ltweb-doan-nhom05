@@ -1,17 +1,34 @@
 <?php
 
+declare(strict_types=1);
+
+use App\Http\Controllers\DonHangController;
+use Illuminate\Support\Facades\Route;
+
 /*
 |--------------------------------------------------------------------------
 | Checkout and Orders - Linh
 |--------------------------------------------------------------------------
 | PG09, PG10, PG12, PG13
-|
-| GET /dat-hang
-| GET /dat-hang/ket-qua/{ma}
-| GET /don-hang
-| GET /don-hang/{ma}
-|
-| Middleware: auth, active, customer.
-| Checkout submission: throttle:checkout.
-| Enforce ownership and idempotency.
 */
+
+Route::middleware(['auth', 'active', 'customer'])->group(function (): void {
+    Route::get('/dat-hang', [DonHangController::class, 'create'])
+        ->name('dat-hang.create');
+
+    Route::post('/dat-hang', [DonHangController::class, 'store'])
+        ->middleware('throttle:checkout')
+        ->name('dat-hang.store');
+
+    Route::get('/dat-hang/ket-qua/{ma}', [DonHangController::class, 'result'])
+        ->name('dat-hang.ket-qua');
+
+    Route::get('/don-hang', [DonHangController::class, 'index'])
+        ->name('don-hang.index');
+
+    Route::get('/don-hang/{ma}', [DonHangController::class, 'show'])
+        ->name('don-hang.show');
+
+    Route::post('/don-hang/{ma}/huy', [DonHangController::class, 'cancel'])
+        ->name('don-hang.cancel');
+});

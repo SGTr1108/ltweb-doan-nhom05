@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Admin;
 use App\Contracts\DonHangServiceInterface;
 use App\Enums\TrangThaiDonHang;
 use App\Enums\TrangThaiThanhToan;
+use App\Exceptions\BusinessException;
 use App\Http\Controllers\Controller;
 use App\Models\DonHang;
 use App\Models\LichSuTrangThaiDon;
@@ -82,13 +83,17 @@ class DonHangController extends Controller
         $eventKey = 'admin_status_'.$donHang->id.'_'.Str::uuid();
 
         if (app()->bound(DonHangServiceInterface::class)) {
-            app(DonHangServiceInterface::class)->chuyenTrangThai(
-                $donHang,
-                $newStatus,
-                $actor,
-                $validated['ly_do'] ?? null,
-                $eventKey
-            );
+            try {
+                app(DonHangServiceInterface::class)->chuyenTrangThai(
+                    $donHang,
+                    $newStatus,
+                    $actor,
+                    $validated['ly_do'] ?? null,
+                    $eventKey
+                );
+            } catch (BusinessException $e) {
+                return back()->with('error', $e->getMessage());
+            }
 
             return back()->with('success', 'Đã cập nhật trạng thái đơn hàng.');
         }

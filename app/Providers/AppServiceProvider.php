@@ -10,6 +10,12 @@ use App\Services\DeliveryQuoteService;
 use App\Services\HoanTienService;
 use App\Services\ProductCatalogService;
 use App\Services\ThanhToanService;
+use App\Contracts\DonHangServiceInterface;
+use App\Contracts\GioHangServiceInterface;
+use App\Contracts\TonKhoServiceInterface;
+use App\Services\DonHangService;
+use App\Services\GioHangService;
+use App\Services\TonKhoService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
@@ -40,6 +46,9 @@ class AppServiceProvider extends ServiceProvider
             SanPhamServiceInterface::class,
             ProductCatalogService::class
         );
+        $this->app->singleton(TonKhoServiceInterface::class, TonKhoService::class);
+        $this->app->singleton(GioHangServiceInterface::class, GioHangService::class);
+        $this->app->singleton(DonHangServiceInterface::class, DonHangService::class);
     }
 
     public function boot(): void
