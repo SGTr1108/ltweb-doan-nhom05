@@ -43,6 +43,8 @@ Service nhận model/ID đã xác thực hoặc DTO bất biến; kiểm tra l�
 - Tổng refund thành công và khoản đang giữ/chưa rõ không vượt thực thu. Không gọi gateway trong transaction caller. Worker sau commit gửi/query, xác minh kết quả; timeout chuyển đối soát, không tạo yêu cầu mới mù. COD xử lý thực tế có chứng cứ admin, không giả MoMo.
 - Trả bản ghi E19; không đồng nghĩa đã hoàn tiền. Test replay, vượt cap, hai refund cạnh tranh, timeout, rollback, hoàn một phần.
 
+**F01 (điều chỉnh V2 đã duyệt, giữ chữ ký IC04).** Linh truyền khóa ổn định từ sự kiện hủy, ví dụ `cancel:{receiptId}:{eventId}`, dùng lại khi retry. IPN, Query và job dùng chung `momo-auto:{receiptId}` cho một khoản thực thu bất thường (trùng, đến muộn hoặc sai tiền). Dành riêng `admin-refund:` cho API17. Sau khi xác thực mã theo mục đích, admin và E18, server lưu `admin-refund:v1:{uuid}` (52 ký tự) vào khóa unique E19. Dưới khóa E12/E18, kiểm tra E19 cũ và payload trước khi xét hết hạn và hạn mức cho yêu cầu mới. Replay giữ nguyên mã yêu cầu gateway.
+
 ## IC05 — Chuyển trạng thái đơn
 `chuyenTrangThai(DonHang $order, TrangThaiDonHang $new, User $actor, ?string $reason, string $eventKey): DonHang`
 - Admin có quyền; kiểm tra state machine và điều kiện nhận hàng/thanh toán; lock order, cập nhật timestamp và E14 cùng transaction; eventKey unique. Hủy đơn gọi nghiệp vụ coupon/stock/refund phù hợp, không cập nhật trực tiếp từ controller.

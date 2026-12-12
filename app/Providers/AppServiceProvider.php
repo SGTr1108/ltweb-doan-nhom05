@@ -13,7 +13,20 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        $this->app->bind(
+            \App\Contracts\HoanTienServiceInterface::class,
+            \App\Services\HoanTienService::class
+        );
+
+        $this->app->bind(
+            \App\Contracts\ThanhToanServiceInterface::class,
+            \App\Services\ThanhToanService::class
+        );
+
+        $this->app->bind(
+            \App\Contracts\SanPhamServiceInterface::class,
+            \App\Services\ProductCatalogService::class
+        );
     }
 
     public function boot(): void

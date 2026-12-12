@@ -1,4 +1,5 @@
 import './bootstrap';
+import { initCatalogSearch } from './catalog-search';
 import * as bootstrap from 'bootstrap';
 
 window.bootstrap = bootstrap;
@@ -93,6 +94,8 @@ export async function fetchJson(url, options = {}) {
 
     return payload;
 }
+
+initCatalogSearch(fetchJson, formatVnd);
 
 window.LTW01 = {
     formatVnd,
