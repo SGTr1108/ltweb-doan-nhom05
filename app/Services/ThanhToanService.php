@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Contracts\DonHangServiceInterface;
+use App\Contracts\HoanTienServiceInterface;
 use App\Contracts\ThanhToanServiceInterface;
+use App\DTOs\RefundReason;
+use App\DTOs\VerifiedGatewayResult;
 use App\DTOs\PaymentInitResult;
 use App\Enums\PhuongThucThanhToan as Method;
 use App\Enums\TrangThaiDonHang as OrderStatus;
@@ -120,12 +124,113 @@ final class ThanhToanService implements ThanhToanServiceInterface
             return 400;
         }
 
+        return $this->applyVerified($body, 'ipn');
+    }
+
+    public function reconcile(int $id): bool
+    {
+        if (DB::transactionLevel() !== 0 || ! $this->gateway->configured(false)) {
+            return false;
+        }
+
+        $attempt = Transaction::where('phuong_thuc', 'momo')->find($id);
+        if (! $attempt || ! $attempt->ma_don_cong_thanh_toan || $attempt->so_tien_thuc_thu > 0
+            || $attempt->trang_thai === Attempt::THANH_CONG) {
+            return false;
+        }
+
+        $reply = $this->gateway->query($attempt);
+        if ($reply && (in_array($reply['resultCode'], self::FAILED, true) || $reply['resultCode'] === 0)) {
+            return $this->applyVerified($reply, 'doi_soat') === 204 && $reply['resultCode'] !== 0;
+        }
+
+        DB::transaction(function () use ($attempt, $reply) {
+            $order = DonHang::lockForUpdate()->findOrFail($attempt->don_hang_id);
+            $current = $order->giaoDichThanhToans()->lockForUpdate()->findOrFail($attempt->id);
+            if ($current->so_tien_thuc_thu > 0 || $current->trang_thai === Attempt::THANH_CONG
+                || $current->so_lan_doi_soat !== $attempt->so_lan_doi_soat) {
+                return;
+            }
+            // An inconclusive follow-up must invalidate older expiry evidence, even
+            // if both responses arrived within the same timestamp second.
+            if ($current->trang_thai === Attempt::THAT_BAI && $current->nguon_xac_minh === 'doi_soat') {
+                $current->trang_thai = Attempt::CAN_DOI_SOAT;
+            }
+            $current->so_lan_doi_soat++;
+            $current->doi_soat_lan_cuoi_luc = now();
+            if (! in_array($current->trang_thai, [Attempt::THAT_BAI, Attempt::HET_HAN], true)) {
+                $pending = in_array($reply['resultCode'] ?? null, [1000, 7000, 7002, 9000], true);
+                $current->trang_thai = $pending ? Attempt::DANG_XU_LY : Attempt::CAN_DOI_SOAT;
+            }
+            $current->save();
+        });
+
+        return false;
+    }
+
+    public function checkExpiry(int $id): void
+    {
+        if (DB::transactionLevel() !== 0) {
+            return;
+        }
+        $order = DonHang::find($id);
+        if (! $order || ! $this->expired($order)) {
+            return;
+        }
+
+        // Query one outstanding attempt per invocation to bound worker time.
+        $attempts = $order->giaoDichThanhToans()->where('phuong_thuc', 'momo');
+        if ((clone $attempts)->where('so_tien_thuc_thu', '>', 0)->exists()) {
+            return;
+        }
+        $target = $attempts->orderBy('doi_soat_lan_cuoi_luc')->orderBy('id')->first();
+        if (! $target) {
+            return; // No gateway evidence to hand to IC10.
+        }
+        if (! $this->reconcile($target->id)) {
+            return;
+        }
+        $order->refresh();
+        if (! $this->expired($order) || ! app()->bound(DonHangServiceInterface::class)) {
+            return;
+        }
+        $all = $order->giaoDichThanhToans()->get();
+        if ($all->isEmpty() || ! $all->every(fn ($row) => $row->phuong_thuc === Method::MOMO
+            && $row->trang_thai === Attempt::THAT_BAI && $row->so_tien_thuc_thu === 0
+            && $row->nguon_xac_minh === 'doi_soat' && $row->xac_minh_luc?->gte($order->het_han_thanh_toan_at)
+            && $row->xac_minh_luc->equalTo($row->doi_soat_lan_cuoi_luc)
+            && $row->so_tien_yeu_cau === $order->tong_thanh_toan)) {
+            return;
+        }
+
+        $proof = $all->firstWhere('id', $target->id);
+        if (! $proof || $proof->so_lan_doi_soat <= $target->so_lan_doi_soat) {
+            return;
+        }
+        // Linh re-locks and rechecks order, accepted pointer and attempts in IC10.
+        app(DonHangServiceInterface::class)->huyDonHetHan($order, new VerifiedGatewayResult(
+            $proof->id, $proof->ma_yeu_cau, $proof->ma_don_cong_thanh_toan,
+            $proof->trang_thai, $proof->so_tien_yeu_cau, 0, $proof->ma_giao_dich_doi_tac,
+            $proof->xac_minh_luc->toDateTimeImmutable(), 'doi_soat'
+        ));
+    }
+
+    private function expired(DonHang $order): bool
+    {
+        return $order->phuong_thuc_thanh_toan === Method::MOMO && $order->tong_thanh_toan > 0
+            && $order->trang_thai === OrderStatus::CHO_XAC_NHAN && $order->het_han_thanh_toan_at?->isPast()
+            && ! $order->giao_dich_duoc_chap_nhan_id
+            && in_array($order->trang_thai_thanh_toan, [Payment::CHUA_THANH_TOAN, Payment::DANG_XU_LY, Payment::THAT_BAI], true);
+    }
+
+    private function applyVerified(array $body, string $source): int
+    {
         $orderId = Transaction::where('ma_don_cong_thanh_toan', $body['orderId'])->value('don_hang_id');
         if (! $orderId) {
             return 404;
         }
 
-        return DB::transaction(function () use ($orderId, $body) {
+        return DB::transaction(function () use ($orderId, $body, $source) {
             $order = DonHang::lockForUpdate()->findOrFail($orderId);
             $attempt = $order->giaoDichThanhToans()->where('ma_don_cong_thanh_toan', $body['orderId'])
                 ->lockForUpdate()->first();
@@ -141,6 +246,14 @@ final class ThanhToanService implements ThanhToanServiceInterface
             if ($attempt->so_tien_thuc_thu > 0 || $attempt->trang_thai === Attempt::THANH_CONG) {
                 return $wrongAmount || ($success && ($attempt->ma_giao_dich_doi_tac !== $reference
                     || $attempt->so_tien_thuc_thu !== $body['amount'])) ? 409 : 204;
+            }
+
+            if ($source === 'doi_soat') {
+                if ($wrongAmount) {
+                    return 409;
+                }
+                $attempt->so_lan_doi_soat++;
+                $attempt->doi_soat_lan_cuoi_luc = now();
             }
 
             if ($success) {
@@ -164,7 +277,7 @@ final class ThanhToanService implements ThanhToanServiceInterface
             } elseif ($wrongAmount) {
                 return 409;
             } elseif (in_array($body['resultCode'], self::FAILED, true)) {
-                if ($attempt->trang_thai === Attempt::THAT_BAI) {
+                if ($source === 'ipn' && $attempt->trang_thai === Attempt::THAT_BAI) {
                     return 204;
                 }
                 $attempt->trang_thai = Attempt::THAT_BAI;
@@ -174,10 +287,17 @@ final class ThanhToanService implements ThanhToanServiceInterface
             }
 
             $attempt->ma_ket_qua = (string) $body['resultCode'];
-            $attempt->nguon_xac_minh = 'ipn';
-            $attempt->xac_minh_luc = now();
+            $attempt->nguon_xac_minh = $source;
+            $attempt->xac_minh_luc = $source === 'doi_soat' ? $attempt->doi_soat_lan_cuoi_luc : now();
             $attempt->url_thanh_toan = null;
             $attempt->save();
+
+            if ($success && $attempt->ly_do_bat_thuong) {
+                app(HoanTienServiceInterface::class)->taoYeuCau(
+                    $attempt, new RefundReason($attempt->ly_do_bat_thuong, 'Khoản thu bất thường từ MoMo'),
+                    $attempt->so_tien_thuc_thu, 'momo-auto:'.$attempt->id, null
+                );
+            }
 
             if ($success && ! $attempt->ly_do_bat_thuong) {
                 $order->giao_dich_duoc_chap_nhan_id = $attempt->id;

@@ -32,6 +32,7 @@ Same-origin session, middleware web/session và CSRF cho mọi write của brows
 | API14 | POST | `/thanh-toan/momo/khoi-tao` | Lũy | Owner |
 | API15 | POST | `/thanh-toan/momo/ipn` | Lũy | Gateway chữ ký |
 | API16 | GET | `/thanh-toan/momo/return` | Lũy | Không tin query; owner để xem đơn |
+| API17 (cấp mã) | POST | `/admin/giao-dich/{id}/hoan-tien/operation` | Lũy/Sang | Admin |
 | API17 | POST | `/admin/giao-dich/{id}/hoan-tien` | Lũy/Sang | Admin |
 
 ## 3. Request/response và nghiệm thu
@@ -53,7 +54,19 @@ Same-origin session, middleware web/session và CSRF cho mọi write của brows
 | API14 | ma_don_hang | IC03 attempt ID/status/URL nếu hợp lệ | owner, zero, timeout, replay |
 | API15 | payload MoMo theo sandbox thực | Xác minh chữ ký, merchant/order/request/amount; cập nhật idempotent | sai chữ ký/amount, replay, late/double success |
 | API16 | query gateway không đáng tin | Redirect trang kết quả an toàn; không tự xác nhận thanh toán | guest/session hết hạn, giả query, sai owner |
-| API17 | so_tien,ly_do,khoa_nghiep_vu | IC04 tạo yêu cầu E19, 201; không đồng nghĩa hoàn tiền xong | cap, replay, concurrent, timeout |
+| API17 | so_tien,ly_do,refund_operation_id | 201 tạo E19, 200 trả E19 cũ; không đồng nghĩa hoàn tiền xong | cap, replay, concurrent, timeout |
+
+### API17 — Bàn giao cho Sang (F01)
+
+Điều chỉnh đã duyệt sau khi phát hiện contract V2 thiếu định danh thao tác. Server cấp mã cho từng lần hoàn độc lập. Server bỏ qua `khoa_nghiep_vu` từ client. Chỉ gửi khóa cũ sẽ nhận 422.
+
+Cả hai POST dùng session admin đang hoạt động, CSRF, `Accept: application/json` và giới hạn payment chung 10 lần/phút. Xử lý 401 khi chưa đăng nhập, 403 khi thiếu quyền, 419 khi sai CSRF, 404 khi thiếu giao dịch và 429 khi vượt giới hạn.
+
+1. Khi admin bắt đầu một thao tác mới, gọi endpoint cấp mã một lần với ID giao dịch E18. Khóa nút trong lúc chờ. HTTP 200 trả `data.refund_operation_id` và `data.expires_at` (ISO 8601, 15 phút). Không ghi E19, không gọi MoMo. Giữ mã trong trạng thái thao tác, tránh URL và log.
+2. Khi xác nhận, POST vào đường dẫn gốc với body JSON gồm `refund_operation_id`, `so_tien` (VND nguyên 1.000–50.000.000) và `ly_do` (bắt buộc, tối đa 500 ký tự). Lưu nguyên mã và payload cho mọi lần thử lại, kể cả mất phản hồi hoặc timeout.
+3. HTTP 201 ghi nhận yêu cầu mới. HTTP 200 trả yêu cầu đã có. Cả hai trả `data.id`, `ma_hoan_tien`, `so_tien_yeu_cau` và `trang_thai` trong data. Hiển thị trạng thái thực tế. **201 chưa xác nhận hoàn thành.** Khi chờ xử lý hoặc cần đối soát, giữ nguyên thao tác. Khi đã hoàn tất, replay vẫn trả bản ghi cũ.
+4. HTTP 409 khi đổi số tiền/lý do đã ghi nhận, không đủ điều kiện hoặc vượt hạn mức. Dừng và kiểm tra yêu cầu cũ. HTTP 422 khi dữ liệu hoặc mã sai, kể cả sai admin/giao dịch. Mã hết hạn vẫn replay được nếu đã ghi nhận và xác thực được. Với 422 `REFUND_OPERATION_EXPIRED`, chưa có E19 cho mã đó. Chỉ cấp lại sau khi admin xác nhận bắt đầu lại. Nếu mất mã hoặc không xác thực được, đối soát trước.
+5. Chỉ xin mã mới cho thao tác độc lập do admin chủ động bắt đầu. Hai mã khác nhau có thể hoàn cùng số tiền và lý do nếu còn hạn mức. Server không nhận biết hai lần bắt đầu riêng do bấm nhầm.
 
 ## 4. Quy tắc dữ liệu và tích hợp
 Tiền VND nguyên, kiểm tra overflow; không nhận giá/tổng/role/status từ client. Cart không reserve tồn; checkout transaction giữ kho/coupon, idempotency key và request hash. E12 accepted pointer là nguồn duy nhất; không dùng cờ E18. Return không xác nhận thanh toán; IPN/query xác minh. Không gọi gateway khi giữ DB lock. Review chỉ đơn hoàn tất, evidence đúng user/product. Thống kê doanh thu đơn hoàn tất đã thanh toán hoặc zero, gồm phí giao hàng, ngày hoàn tất theo VN; tồn thấp <=5; bán chạy theo số lượng đơn hoàn tất. Dữ liệu thời gian UTC, hiển thị VN.
