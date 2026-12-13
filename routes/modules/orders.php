@@ -16,6 +16,8 @@ Route::middleware(['auth', 'active', 'customer'])->group(function (): void {
     Route::get('/dat-hang', [DonHangController::class, 'create'])
         ->name('dat-hang.create');
 
+    Route::post('/dat-hang/xac-nhan', [DonHangController::class, 'store'])->middleware('throttle:checkout')->name('dat-hang.preview');
+
     Route::post('/dat-hang', [DonHangController::class, 'store'])
         ->middleware('throttle:checkout')
         ->name('dat-hang.store');

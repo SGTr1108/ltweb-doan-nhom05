@@ -21,7 +21,7 @@
         'da_hoan_tien' => 'Đã hoàn tiền',
         'khong_can_thanh_toan' => 'Không cần thanh toán (0đ)',
     ];
-    $canCancel = in_array($donHang->trang_thai->value, ['cho_xac_nhan', 'dang_chuan_bi'], true);
+    $canCancel = $donHang->trang_thai->value === 'cho_xac_nhan';
 @endphp
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
@@ -177,7 +177,7 @@
                         </div>
                         <button type="submit"
                                 class="btn btn-outline-danger btn-sm w-100"
-                                onclick="return confirm('Bạn chắc chắn muốn hủy đơn hàng này?')">
+                                data-confirm-cancel>
                             Xác nhận hủy đơn
                         </button>
                     </form>
@@ -190,4 +190,11 @@
         @endif
     </div>
 </div>
+@if($donHang->trang_thai->value==='cho_xac_nhan' && $donHang->phuong_thuc_thanh_toan->value==='momo' && !$donHang->giao_dich_duoc_chap_nhan_id && $donHang->het_han_thanh_toan_at?->isFuture())
+<form data-submit-once action="{{ route('momo.create') }}" method="post">
+@csrf
+<input type="hidden" name="ma_don_hang" value="{{ $donHang->ma_don_hang }}">
+<button class="btn btn-primary">Tiếp tục thanh toán MoMo</button>
+</form>
+@endif
 @endsection

@@ -136,7 +136,7 @@ class SanPhamController extends Controller
     public function adjustStock(Request $request, SanPham $sanPham): RedirectResponse
     {
         $validated = $request->validate([
-            'so_luong_thay_doi' => ['required', 'integer', 'not_in:0', 'min:-100000', 'max:100000'],
+            'operation_id' => ['required', 'uuid'], 'so_luong_thay_doi' => ['required', 'integer', 'not_in:0', 'min:-100000', 'max:100000'],
             'ly_do' => ['required', 'string', 'max:500'],
         ], [
             'so_luong_thay_doi.required' => 'Vui lòng nhập số lượng điều chỉnh.',
@@ -147,40 +147,10 @@ class SanPhamController extends Controller
         /** @var User $actor */
         $actor = $request->user();
         $delta = (int) $validated['so_luong_thay_doi'];
-        $businessKey = 'adj_'.$sanPham->id.'_'.Str::uuid();
-
-        if (app()->bound(TonKhoServiceInterface::class)) {
-            try {
-                app(TonKhoServiceInterface::class)->dieuChinh(
-                    $sanPham,
-                    $delta,
-                    $validated['ly_do'],
-                    $actor,
-                    $businessKey
-                );
-            } catch (BusinessException $e) {
-                return back()->with('error', $e->getMessage());
-            }
-        } else {
-            if ($sanPham->so_luong_ton + $delta < 0) {
-                return back()->with('error', 'Số lượng tồn kho sau điều chỉnh không được âm.');
-            }
-
-            DB::transaction(function () use ($sanPham, $delta, $validated, $actor, $businessKey): void {
-                $locked = SanPham::query()->whereKey($sanPham->id)->lockForUpdate()->firstOrFail();
-                if ($locked->so_luong_ton + $delta < 0) {
-                    throw new \RuntimeException('Tồn kho không đủ để giảm.');
-                }
-
-                $this->applyStockChange(
-                    $locked,
-                    $delta,
-                    $validated['ly_do'],
-                    $actor,
-                    $businessKey,
-                    LoaiBienDongTonKho::DIEU_CHINH
-                );
-            });
+        try {
+            app(TonKhoServiceInterface::class)->dieuChinh($sanPham, $delta, $validated['ly_do'], $actor, 'adj_'.$validated['operation_id']);
+        } catch (BusinessException $e) {
+            return back()->with('error', $e->getMessage());
         }
 
         return back()->with('success', 'Đã điều chỉnh tồn kho và ghi nhận lịch sử biến động.');
@@ -293,18 +263,13 @@ class SanPhamController extends Controller
         string $businessKey,
         LoaiBienDongTonKho $type
     ): void {
-        if (app()->bound(TonKhoServiceInterface::class) && $type === LoaiBienDongTonKho::DIEU_CHINH) {
-            app(TonKhoServiceInterface::class)->dieuChinh($sanPham, $delta, $reason, $actor, $businessKey);
-            return;
-        }
-
         $before = $sanPham->so_luong_ton;
         $after = $before + $delta;
 
         $sanPham->so_luong_ton = $after;
         $sanPham->save();
 
-        $log = new BienDongTonKho();
+        $log = new BienDongTonKho;
         $log->san_pham_id = $sanPham->id;
         $log->chi_tiet_don_hang_id = null;
         $log->loai_bien_dong = $type;

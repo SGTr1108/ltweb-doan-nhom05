@@ -22,13 +22,13 @@ Service nhận model/ID đã xác thực hoặc DTO bất biến; kiểm tra l�
 `hopNhatGioKhach(User $user, Session $session): MergeResult`
 - Trigger sau đăng nhập customer; admin không merge. Dữ liệu guest chỉ ID/số lượng, không tin giá client.
 - Lock user/cart/product theo thứ tự chung, hợp nhất theo product ID, kiểm tra active/stock, thông báo dòng bị giới hạn hoặc loại bỏ; không giữ tồn kho. Trả cart ID, dòng thay đổi, warnings, trạng thái replay.
-- Chỉ xóa guest session sau commit; rollback giữ session. Replay sau crash giữa commit và xóa session cần marker bền vững; cơ chế chưa khóa, không tự thêm bảng/cột. Chặn nghiệm thu nếu replay cộng số lượng lần hai.
+- Chỉ xóa guest session sau commit; rollback giữ session. Theo D09, ghi marker bền vững trong cùng transaction với giỏ, xem phụ lục GI04B của [schema](04-database-schema.md). Chặn nghiệm thu nếu replay cộng số lượng lần hai.
 - Test guest rỗng, trùng sản phẩm, hết hàng, rollback, replay, hai request đồng thời.
 
 ## IC02 — Delivery quote
 `tinhPhi(User $user, HinhThucNhanHang $method, ?int $addressId, ?int $dormId): DeliveryQuote`
 - Pickup phí 0; KTX dùng phí cấu hình khu active; ngoài KTX kiểm tra địa chỉ thuộc user, tọa độ, cấu hình bật, routing distance <= giới hạn. Công thức mặc định max(10000,5000+3000*d_km), làm tròn VND, dùng config thực tế.
-- Quote gồm method, fee, distanceMet, address/dorm snapshot, config version/snapshot, expiry; TTL cụ thể chưa chốt. Không tin fee client; checkout xác minh quote và ownership/version trước commit, quote cũ yêu cầu xác nhận lại. Không gọi routing trong transaction giữ lock.
+- Quote gồm method, fee, distanceMet, address/dorm snapshot, config version/snapshot, expiry; TTL mặc định 15 phút theo GI03C, cấu hình tại bookstore.delivery.quote_ttl_minutes. Hết hạn khi now >= expiresAt. Không tin fee client; checkout xác minh quote và ownership/version trước commit, quote cũ yêu cầu xác nhận lại. Không gọi routing trong transaction giữ lock.
 - Test pickup/KTX/ngoài KTX, sai owner, tọa độ thiếu, timeout, biên 10km, config thay đổi.
 
 ## IC03 — Khởi tạo MoMo
@@ -83,3 +83,15 @@ Service nhận model/ID đã xác thực hoặc DTO bất biến; kiểm tra l�
 | Payment/refund/expiry | Lũy–Linh | Sandbox, IPN, timeout, refund cap, concurrency |
 
 Lock order và call graph phải được kiểm tra khi code; không giữ khóa qua HTTP. Các DTO MergeResult, DeliveryQuote, PaymentInitResult, RefundReason, VerifiedGatewayResult, ExpiryResult là tên đề xuất, chưa tồn tại; định nghĩa field/type cụ thể và exception chung tại 5.11, review hai bên trước merge. Chưa có kết quả test. Không tự thay đổi FR/BR hoặc cấu trúc 21 bảng để làm contract chạy.
+
+## Bổ sung GI04B ngày 13/12/2026
+
+Ghi chú về DTO chưa tồn tại và tình trạng kiểm thử ở trên thuộc bản thiết kế ban đầu. Giữ nguyên chữ ký thực tế trong app/Contracts và app/DTOs.
+
+- IC01 dùng UUID cho mỗi phiên bản giỏ Guest. Cùng Customer và token nhưng khác payload trả lỗi 409. Sau commit, chỉ dọn session khi cả token và nội dung vẫn trùng. Có thể trả lại cùng kết quả sau khi khởi tạo lại Laravel.
+- IC02 tính phí lúc POST /dat-hang/xac-nhan, trước transaction ghi đơn. POST /dat-hang xác minh lại chủ sở hữu, snapshot và thời hạn. Cần xác nhận lại nếu có thay đổi.
+- IC03 ghi nhận thanh toán hợp lệ và chuyển E10 từ giu_cho sang da_su_dung cùng transaction. COD và đơn 0 đồng sử dụng lượt khi tạo đơn. IC04 không tự hoàn lượt cho giao dịch bất thường.
+- IC05 và IC06 áp dụng D10. Chưa xuất giao thì hoàn tồn và lượt mã khi hủy hợp lệ. Đã xuất giao thì chờ Admin nhận lại hàng và chỉ xử lý một lần. E14 giữ actor hủy, E12 giữ actor và thời điểm nhận lại. Hủy đơn đã thu MoMo đăng ký E19 sau khi lưu E12 hủy, trong cùng transaction. Customer dùng lời gọi hệ thống với actor null tại IC04.
+- IC07 lấy E13 chưa đánh giá của đơn hoàn tất đúng Customer và sản phẩm. IC10 khóa đơn và đọc lại các lần thanh toán, không dùng riêng DTO để quyết định hủy.
+
+Xem [handoff và kiểm thử GI04B](../testing/06-linh-integration.md).

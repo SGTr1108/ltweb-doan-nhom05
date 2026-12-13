@@ -7,9 +7,9 @@ namespace App\Services;
 use App\Contracts\DonHangServiceInterface;
 use App\Contracts\HoanTienServiceInterface;
 use App\Contracts\ThanhToanServiceInterface;
+use App\DTOs\PaymentInitResult;
 use App\DTOs\RefundReason;
 use App\DTOs\VerifiedGatewayResult;
-use App\DTOs\PaymentInitResult;
 use App\Enums\PhuongThucThanhToan as Method;
 use App\Enums\TrangThaiDonHang as OrderStatus;
 use App\Enums\TrangThaiGiaoDich as Attempt;
@@ -23,9 +23,7 @@ final class ThanhToanService implements ThanhToanServiceInterface
 {
     private const FAILED = [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1017, 1026];
 
-    public function __construct(private MoMoGateway $gateway)
-    {
-    }
+    public function __construct(private MoMoGateway $gateway) {}
 
     public function khoiTaoMoMo(DonHang $order): PaymentInitResult
     {
@@ -318,6 +316,7 @@ final class ThanhToanService implements ThanhToanServiceInterface
                 $order->giao_dich_duoc_chap_nhan_id = $attempt->id;
                 $order->trang_thai_thanh_toan = Payment::DA_THANH_TOAN;
                 $order->da_thanh_toan_at = now();
+                $order->suDungMas()->where('trang_thai', 'giu_cho')->update(['trang_thai' => 'da_su_dung', 'su_dung_at' => now()]);
                 $order->save();
             } elseif (! $success && $this->payable($order)
                 && ! $order->giaoDichThanhToans()->whereNotIn('trang_thai', ['that_bai', 'het_han'])->exists()) {

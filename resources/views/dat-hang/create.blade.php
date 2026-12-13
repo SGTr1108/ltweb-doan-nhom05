@@ -23,7 +23,7 @@
     </div>
 @endif
 
-<form action="{{ route('dat-hang.store') }}" method="POST" id="checkout-form">
+<form data-submit-once action="{{ route('dat-hang.preview') }}" method="POST" id="checkout-form">
     @csrf
     <input type="hidden" name="idempotency_key" value="{{ old('idempotency_key', $idempotencyKey) }}">
 
@@ -90,7 +90,7 @@
                                    name="hinh_thuc_nhan_hang"
                                    value="nhan_tai_cua_hang"
                                    class="form-check-input mt-1 delivery-method-radio"
-                                   data-fee="0"
+
                                    {{ $selectedMethod === 'nhan_tai_cua_hang' ? 'checked' : '' }}>
                             <div>
                                 <div class="fw-semibold">Nhận trực tiếp tại Nhà sách Sinh viên</div>
@@ -115,7 +115,7 @@
                                    name="hinh_thuc_nhan_hang"
                                    value="giao_ngoai_ky_tuc_xa"
                                    class="form-check-input mt-1 delivery-method-radio"
-                                   data-fee="{{ max((int) ($cauHinhGiaoHang->phi_toi_thieu ?? 10000), (int) ($cauHinhGiaoHang->phi_co_ban ?? 5000)) }}"
+
                                    {{ $selectedMethod === 'giao_ngoai_ky_tuc_xa' ? 'checked' : '' }}>
                             <div>
                                 <div class="fw-semibold">Giao địa chỉ ngoài Ký túc xá</div>
@@ -125,13 +125,13 @@
                     </div>
 
                     {{-- Khu vực chọn KTX --}}
-                    <div id="dorm-selector-box" class="{{ $selectedMethod === 'giao_ky_tuc_xa' ? '' : 'd-none' }}">
+                    <div id="dorm-selector-box" >
                         <label for="khu_ky_tuc_xa_id" class="form-label fw-semibold">Chọn khu Ký túc xá <span class="text-danger">*</span></label>
                         <select name="khu_ky_tuc_xa_id" id="khu_ky_tuc_xa_id" class="form-select">
-                            <option value="" data-fee="0">-- Chọn khu ký túc xá --</option>
+                            <option value="">-- Chọn khu ký túc xá --</option>
                             @foreach ($khuKyTucXas as $ktx)
                                 <option value="{{ $ktx->id }}"
-                                        data-fee="{{ (int) $ktx->phi_giao_hang }}"
+
                                         {{ (string) old('khu_ky_tuc_xa_id') === (string) $ktx->id ? 'selected' : '' }}>
                                     {{ $ktx->ten_khu }} (Phí giao: {{ number_format((int) $ktx->phi_giao_hang, 0, ',', '.') }}đ)
                                 </option>
@@ -140,7 +140,7 @@
                     </div>
 
                     {{-- Khu vực chọn Địa chỉ ngoài KTX --}}
-                    <div id="address-selector-box" class="{{ $selectedMethod === 'giao_ngoai_ky_tuc_xa' ? '' : 'd-none' }}">
+                    <div id="address-selector-box" >
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             <label for="dia_chi_id" class="form-label fw-semibold mb-0">Chọn địa chỉ giao hàng <span class="text-danger">*</span></label>
                             <a href="{{ url('/tai-khoan/dia-chi') }}" class="small text-decoration-none">+ Quản lý sổ địa chỉ</a>
@@ -239,13 +239,13 @@
 
                     <div class="d-flex justify-content-between mb-2">
                         <span class="text-muted">Phí giao hàng (tạm tính):</span>
-                        <span id="checkout-shipping-fee">0đ</span>
+                        <span id="checkout-shipping-fee">Xem ở bước xác nhận</span>
                     </div>
 
                     <hr>
 
                     <div class="d-flex justify-content-between align-items-center mb-4">
-                        <span class="fw-bold">Tổng thanh toán:</span>
+                        <span class="fw-bold">Tạm tính chưa gồm phí:</span>
                         <span class="h4 fw-bold text-primary mb-0"
                               id="checkout-grand-total"
                               data-after-discount="{{ $cart['tam_tinh_sau_giam'] }}">
@@ -254,7 +254,7 @@
                     </div>
 
                     <button type="submit" class="btn btn-primary w-100 py-2 fw-bold" id="btn-submit-order">
-                        Hoàn tất đặt hàng
+                        Xem báo phí và xác nhận
                     </button>
                 </div>
             </div>
@@ -262,51 +262,3 @@
     </div>
 </form>
 @endsection
-
-@push('scripts')
-<script>
-document.addEventListener('DOMContentLoaded', () => {
-    const radios = document.querySelectorAll('.delivery-method-radio');
-    const dormBox = document.getElementById('dorm-selector-box');
-    const addrBox = document.getElementById('address-selector-box');
-    const dormSelect = document.getElementById('khu_ky_tuc_xa_id');
-    const feeEl = document.getElementById('checkout-shipping-fee');
-    const totalEl = document.getElementById('checkout-grand-total');
-    const afterDiscount = parseInt(totalEl?.dataset.afterDiscount || '0', 10);
-
-    const formatMoney = (v) => new Intl.NumberFormat('vi-VN').format(Number(v || 0)) + 'đ';
-
-    const updateShipping = () => {
-        const checked = document.querySelector('.delivery-method-radio:checked');
-        const method = checked?.value || 'nhan_tai_cua_hang';
-
-        dormBox?.classList.toggle('d-none', method !== 'giao_ky_tuc_xa');
-        addrBox?.classList.toggle('d-none', method !== 'giao_ngoai_ky_tuc_xa');
-
-        let fee = 0;
-        if (method === 'giao_ky_tuc_xa' && dormSelect) {
-            const opt = dormSelect.options[dormSelect.selectedIndex];
-            fee = parseInt(opt?.dataset.fee || '0', 10);
-        } else if (method === 'giao_ngoai_ky_tuc_xa') {
-            fee = parseInt(checked?.dataset.fee || '0', 10);
-        }
-
-        if (feeEl) feeEl.textContent = formatMoney(fee);
-        if (totalEl) totalEl.textContent = formatMoney(afterDiscount + fee);
-    };
-
-    radios.forEach((r) => r.addEventListener('change', updateShipping));
-    dormSelect?.addEventListener('change', updateShipping);
-    updateShipping();
-
-    const form = document.getElementById('checkout-form');
-    const submitBtn = document.getElementById('btn-submit-order');
-    form?.addEventListener('submit', () => {
-        if (submitBtn) {
-            submitBtn.disabled = true;
-            submitBtn.textContent = 'Đang xử lý đơn hàng...';
-        }
-    });
-});
-</script>
-@endpush

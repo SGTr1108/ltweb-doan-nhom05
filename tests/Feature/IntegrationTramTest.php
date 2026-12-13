@@ -10,6 +10,7 @@ use App\Enums\HinhThucNhanHang;
 use App\Models\CauHinhGiaoHang;
 use App\Models\DanhGia;
 use App\Models\DiaChi;
+use App\Models\GioHang;
 use App\Models\KhuKyTucXa;
 use App\Models\LienHe;
 use App\Models\SanPham;
@@ -73,11 +74,12 @@ class IntegrationTramTest extends TestCase
     {
         $u = User::factory()->create(['password' => 'Example123', 'trang_thai' => 'vo_hieu_hoa']);
         $credentials = ['email' => $u->email, 'password' => 'Example123', 'remember' => '1'];
-        $this->post('/dang-nhap', $credentials)->assertSessionHasErrors('email');
+        $product = SanPham::hoatDong()->whereHas('danhMuc', fn ($q) => $q->hoatDong())->where('so_luong_ton', '>=', 2)->firstOrFail();
+        $this->withSession(['guest_cart_items' => [$product->id => 2]])->post('/dang-nhap', $credentials)->assertSessionHasErrors('email')->assertSessionHas('guest_cart_items', [$product->id => 2]);
         $this->assertGuest();
         $u->forceFill(['trang_thai' => 'hoat_dong'])->save();
-        $this->withSession(['guest_cart_items' => [1 => 2]])->post('/dang-nhap', $credentials)
-            ->assertRedirect('/')->assertSessionHas('guest_cart_items', [1 => 2]);
+        $this->post('/dang-nhap', $credentials)->assertRedirect('/')->assertSessionMissing('guest_cart_items');
+        $this->assertDatabaseHas('chi_tiet_gio_hang', ['gio_hang_id' => GioHang::where('user_id', $u->id)->firstOrFail()->id, 'san_pham_id' => $product->id, 'so_luong' => 2]);
         $this->assertAuthenticatedAs($u);
     }
 
@@ -292,7 +294,8 @@ class IntegrationTramTest extends TestCase
     {
         $review = DanhGia::firstOrFail();
         $this->actingAs($review->user)->patch('/api/v1/danh-gia/'.$review->id, ['so_sao' => 0])->assertSessionHasErrors('so_sao');
-        $this->assertFalse(app()->bound(DonHangServiceInterface::class));
+        $this->assertTrue(app()->bound(DonHangServiceInterface::class));
+        $this->assertNull(app(DonHangServiceInterface::class)->timChiTietDonDaHoanTat(User::factory()->create(), $review->sanPham));
         $this->get('/san-pham/'.$review->sanPham->slug)->assertDontSee('Giả lập');
     }
 
@@ -341,5 +344,4 @@ class IntegrationTramTest extends TestCase
         }
         $this->post('/dat-lai-mat-khau', [])->assertSessionHasErrors(['email', 'password', 'token']);
     }
-
 }

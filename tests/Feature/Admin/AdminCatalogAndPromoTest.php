@@ -9,7 +9,6 @@ use App\Enums\LoaiGiamGia;
 use App\Models\CauHinhGiaoHang;
 use App\Models\DanhMuc;
 use App\Models\HocPhan;
-use App\Models\KhuKyTucXa;
 use App\Models\MaGiamGia;
 use App\Models\SanPham;
 use App\Models\User;
@@ -17,6 +16,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class AdminCatalogAndPromoTest extends TestCase
@@ -30,7 +30,7 @@ class AdminCatalogAndPromoTest extends TestCase
         parent::setUp();
         $this->withoutVite();
 
-        $user = new User();
+        $user = new User;
         $user->forceFill([
             'name' => 'Admin Test',
             'email' => 'admin.crud@test.local',
@@ -104,12 +104,14 @@ class AdminCatalogAndPromoTest extends TestCase
 
         // Điều chỉnh giảm quá tồn kho bị chặn
         $this->actingAs($this->admin)->post("/admin/san-pham/{$sp->id}/ton-kho", [
+            'operation_id' => (string) Str::uuid(),
             'so_luong_thay_doi' => -20,
             'ly_do' => 'Kiểm kê thiếu',
         ])->assertSessionHas('error');
 
         // Điều chỉnh hợp lệ +5
         $this->actingAs($this->admin)->post("/admin/san-pham/{$sp->id}/ton-kho", [
+            'operation_id' => (string) Str::uuid(),
             'so_luong_thay_doi' => 5,
             'ly_do' => 'Nhập bổ sung',
         ])->assertSessionHas('success');

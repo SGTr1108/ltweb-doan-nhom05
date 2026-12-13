@@ -16,10 +16,15 @@ use App\Jobs\XuLyHoanTien;
 use App\Models\DonHang;
 use App\Models\GiaoDichThanhToan;
 use App\Models\HoanTien;
+use App\Models\MaGiamGia;
+use App\Models\SuDungMa;
 use App\Models\User;
 use App\Services\HoanTienService;
 use App\Services\ThanhToanService;
 use Illuminate\Bus\UniqueLock;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +38,7 @@ class MoMoSettlementTest extends TestCase
     use MoMoFixtures;
 
     private ThanhToanService $payments;
+
     private HoanTienService $refunds;
 
     protected function setUp(): void
@@ -74,6 +80,28 @@ class MoMoSettlementTest extends TestCase
     private function expire(): void
     {
         $this->order->forceFill(['het_han_thanh_toan_at' => now()->subMinute()])->save();
+    }
+
+    public function test_accepted_payment_redeems_held_coupon_once(): void
+    {
+        $coupon = MaGiamGia::create(['ma' => 'TEST', 'ten' => 'Test', 'loai_giam_gia' => 'co_dinh', 'gia_tri' => 500,
+            'bat_dau_at' => now()->subDay(), 'ket_thuc_at' => now()->addDay()]);
+        $usage = SuDungMa::forceCreate(['ma_giam_gia_id' => $coupon->id, 'user_id' => $this->order->user_id,
+            'don_hang_id' => $this->order->id, 'trang_thai' => 'giu_cho', 'giu_cho_at' => now()]);
+        $attempt = $this->attempt();
+        $body = $this->signed($attempt, ['transId' => 98765]);
+        $this->postJson(route('momo.ipn'), $body)->assertNoContent();
+        $this->assertSame('da_su_dung', $usage->refresh()->trang_thai->value);
+        $stamp = $usage->su_dung_at;
+        $this->travel(1)->minute();
+        $this->postJson(route('momo.ipn'), $body)->assertNoContent();
+        $this->assertTrue($usage->refresh()->su_dung_at->equalTo($stamp));
+        $this->assertDatabaseCount('su_dung_ma', 1);
+        $duplicate = $this->attempt();
+        $this->postJson(route('momo.ipn'), $this->signed($duplicate, ['transId' => 98766]))->assertNoContent();
+        $this->assertDatabaseCount('hoan_tien', 1);
+        $this->assertSame('da_su_dung', $usage->refresh()->trang_thai->value);
+        $this->assertNull($usage->giai_phong_at);
     }
 
     public function test_query_capture_and_ipn_replay(): void
@@ -212,7 +240,7 @@ class MoMoSettlementTest extends TestCase
             $this->attempt();
         }
         $this->travel(2)->minutes();
-        $scheduler = app(\Illuminate\Console\Scheduling\Schedule::class);
+        $scheduler = app(Schedule::class);
         $event = collect($scheduler->events())->firstWhere('description', 'momo:dispatch');
         $this->assertNotNull($event);
         $this->assertTrue($event->withoutOverlapping);
@@ -315,7 +343,7 @@ class MoMoSettlementTest extends TestCase
         $locks = app(UniqueLock::class);
         foreach ([DoiSoatGiaoDich::class, KiemTraDonHetHan::class, XuLyHoanTien::class] as $class) {
             $job = new $class(12);
-            $this->assertInstanceOf(\Illuminate\Contracts\Queue\ShouldBeUnique::class, $job);
+            $this->assertInstanceOf(ShouldBeUnique::class, $job);
             $this->assertSame('12', unserialize(serialize($job))->uniqueId());
             $this->assertGreaterThan(30, $job->timeout);
             $this->assertLessThan(config('queue.connections.database.retry_after'), $job->timeout);
@@ -620,7 +648,7 @@ class MoMoSettlementTest extends TestCase
         $calls = 0;
         Http::fake(function () use (&$calls) {
             $calls++;
-            throw new \Illuminate\Http\Client\ConnectionException('fixture timeout');
+            throw new ConnectionException('fixture timeout');
         });
         $this->refunds->process($row->id);
         $this->postJson($url, $data + ['khoa_nghiep_vu' => 'retry'])->assertOk()

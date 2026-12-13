@@ -25,7 +25,7 @@ class TonKhoService implements TonKhoServiceInterface
         User $actor,
         string $businessKey
     ): BienDongTonKho {
-        if ($delta === 0) {
+        if (blank($businessKey) || $delta === 0) {
             throw new BusinessException('Số lượng điều chỉnh tồn kho phải khác 0.', 'VALIDATION_ERROR', 422);
         }
 
@@ -34,20 +34,19 @@ class TonKhoService implements TonKhoServiceInterface
         }
 
         return DB::transaction(function () use ($product, $delta, $reason, $actor, $businessKey): BienDongTonKho {
-            $existing = BienDongTonKho::query()
-                ->where('ma_nghiep_vu', $businessKey)
-                ->first();
+            $actor = User::lockForUpdate()->findOrFail($actor->id);
+            if (! $actor->laAdmin() || ! $actor->dangHoatDong()) {
+                throw new BusinessException('Không có quyền điều chỉnh tồn.', 'FORBIDDEN', 403);
+            }
+            $locked = SanPham::lockForUpdate()->findOrFail($product->id);
+            $existing = BienDongTonKho::where('ma_nghiep_vu', $businessKey)->lockForUpdate()->first();
+            if ($existing) {
+                if ($existing->san_pham_id != $product->id || $existing->nguoi_thuc_hien_id != $actor->id || $existing->so_luong_thay_doi != $delta || $existing->ly_do !== $reason) {
+                    throw new BusinessException('Khác nội dung điều chỉnh.', 'IDEMPOTENCY_CONFLICT', 409);
+                }
 
-            if ($existing !== null) {
                 return $existing;
             }
-
-            /** @var SanPham $locked */
-            $locked = SanPham::query()
-                ->whereKey($product->id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
             $tonTruoc = (int) $locked->so_luong_ton;
             $tonSau = $tonTruoc + $delta;
 
@@ -62,7 +61,7 @@ class TonKhoService implements TonKhoServiceInterface
             $locked->so_luong_ton = $tonSau;
             $locked->save();
 
-            $log = new BienDongTonKho();
+            $log = new BienDongTonKho;
             $log->san_pham_id = $locked->id;
             $log->chi_tiet_don_hang_id = null;
             $log->loai_bien_dong = LoaiBienDongTonKho::DIEU_CHINH;
@@ -111,7 +110,7 @@ class TonKhoService implements TonKhoServiceInterface
         $lockedProduct->so_luong_ton = $tonSau;
         $lockedProduct->save();
 
-        $log = new BienDongTonKho();
+        $log = new BienDongTonKho;
         $log->san_pham_id = $lockedProduct->id;
         $log->chi_tiet_don_hang_id = $chiTietDon->id;
         $log->loai_bien_dong = LoaiBienDongTonKho::BAN_HANG;
@@ -152,7 +151,7 @@ class TonKhoService implements TonKhoServiceInterface
         $lockedProduct->so_luong_ton = $tonSau;
         $lockedProduct->save();
 
-        $log = new BienDongTonKho();
+        $log = new BienDongTonKho;
         $log->san_pham_id = $lockedProduct->id;
         $log->chi_tiet_don_hang_id = $chiTietDon->id;
         $log->loai_bien_dong = LoaiBienDongTonKho::HOAN_TON;

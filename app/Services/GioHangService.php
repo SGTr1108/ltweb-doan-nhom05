@@ -6,9 +6,7 @@ namespace App\Services;
 
 use App\Contracts\GioHangServiceInterface;
 use App\DTOs\MergeResult;
-use App\Enums\LoaiGiamGia;
 use App\Enums\TrangThaiSuDungMa;
-use App\Enums\VaiTro;
 use App\Exceptions\BusinessException;
 use App\Models\ChiTietGioHang;
 use App\Models\GioHang;
@@ -17,14 +15,15 @@ use App\Models\SanPham;
 use App\Models\SuDungMa;
 use App\Models\User;
 use Illuminate\Contracts\Session\Session;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class GioHangService implements GioHangServiceInterface
 {
     public const SESSION_GUEST_CART_KEY = 'guest_cart_items';
+
     public const SESSION_COUPONS_KEY = 'applied_coupon_ids';
+
     public const SESSION_MERGE_TOKEN_KEY = 'guest_cart_merge_token';
 
     /**
@@ -32,7 +31,7 @@ class GioHangService implements GioHangServiceInterface
      */
     public function hopNhatGioKhach(User $user, Session $session): MergeResult
     {
-        if ($user->vai_tro !== VaiTro::CUSTOMER) {
+        if (! $user->dangHoatDong() || ! $user->laCustomer()) {
             return new MergeResult(null, [], []);
         }
 
@@ -49,29 +48,25 @@ class GioHangService implements GioHangServiceInterface
             $session->put(self::SESSION_MERGE_TOKEN_KEY, $mergeToken);
         }
 
-        $replayCacheKey = "cart_merge_done:{$user->id}:{$mergeToken}";
-        $cachedResult = Cache::get($replayCacheKey);
-        if (is_array($cachedResult)) {
-            $session->forget([self::SESSION_GUEST_CART_KEY, self::SESSION_MERGE_TOKEN_KEY]);
-
-            return new MergeResult(
-                $cachedResult['cartId'] ?? null,
-                $cachedResult['changedLines'] ?? [],
-                $cachedResult['warnings'] ?? [],
-                true
-            );
-        }
-
+        $identity = ['user_id' => $user->id, 'merge_token' => $mergeToken];
+        $hash = hash('sha256', json_encode($guestItems, JSON_THROW_ON_ERROR));
         $productIds = array_keys($guestItems);
-        sort($productIds);
+        $result = DB::transaction(function () use ($user, $identity, $hash, $guestItems, $productIds): MergeResult {
+            $current = User::lockForUpdate()->findOrFail($user->id);
+            abort_unless($current->dangHoatDong() && $current->laCustomer(), 403);
+            $previous = DB::table('lich_su_hop_nhat_gio_hang')->where($identity)->lockForUpdate()->first();
+            if ($previous) {
+                if (! hash_equals($previous->payload_hash, $hash)) {
+                    throw new BusinessException('Nội dung giỏ khác lần hợp nhất trước.', 'MERGE_CONFLICT', 409);
+                }
+                $saved = json_decode($previous->result_snapshot, true, 512, JSON_THROW_ON_ERROR);
 
-        /** @var MergeResult $result */
-        $result = DB::transaction(function () use ($user, $guestItems, $productIds): MergeResult {
-            User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+                return new MergeResult($saved['cartId'], $saved['changedLines'], $saved['warnings'], true);
+            }
 
             $cart = GioHang::query()->where('user_id', $user->id)->lockForUpdate()->first();
             if ($cart === null) {
-                $cart = new GioHang();
+                $cart = new GioHang;
                 $cart->user_id = $user->id;
                 $cart->save();
             }
@@ -101,14 +96,16 @@ class GioHangService implements GioHangServiceInterface
                 /** @var SanPham|null $product */
                 $product = $products->get($productId);
 
-                if ($product === null || $product->trang_thai !== 'hoat_dong') {
+                if (! self::visible($product)) {
                     $warnings[] = "Sản phẩm #{$productId} hiện không còn kinh doanh nên đã được bỏ qua.";
+
                     continue;
                 }
 
                 $stock = (int) $product->so_luong_ton;
                 if ($stock <= 0) {
                     $warnings[] = "Sản phẩm \"{$product->ten}\" đã hết hàng nên không thể thêm vào giỏ.";
+
                     continue;
                 }
 
@@ -123,13 +120,13 @@ class GioHangService implements GioHangServiceInterface
                 }
 
                 if ($line === null) {
-                    $line = new ChiTietGioHang();
+                    $line = new ChiTietGioHang;
                     $line->gio_hang_id = $cart->id;
                     $line->san_pham_id = $productId;
                 }
 
                 $line->so_luong = $finalQty;
-                $line->save();
+                $this->saveLine($line);
 
                 $changedLines[] = [
                     'san_pham_id' => $productId,
@@ -138,16 +135,20 @@ class GioHangService implements GioHangServiceInterface
                 ];
             }
 
-            return new MergeResult($cart->id, $changedLines, $warnings, false);
+            $merged = new MergeResult($cart->id, $changedLines, $warnings, false);
+            DB::table('lich_su_hop_nhat_gio_hang')->insert($identity + [
+                'payload_hash' => $hash, 'created_at' => now(),
+                'result_snapshot' => json_encode($merged, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+            ]);
+
+            return $merged;
         });
 
-        Cache::put($replayCacheKey, [
-            'cartId' => $result->cartId,
-            'changedLines' => $result->changedLines,
-            'warnings' => $result->warnings,
-        ], now()->addHours(24));
-
-        $session->forget([self::SESSION_GUEST_CART_KEY, self::SESSION_MERGE_TOKEN_KEY]);
+        DB::afterCommit(function () use ($session, $mergeToken, $guestItems) {
+            if ($session->get(self::SESSION_MERGE_TOKEN_KEY) === $mergeToken && $this->readGuestItems($session) === $guestItems) {
+                $session->forget([self::SESSION_GUEST_CART_KEY, self::SESSION_MERGE_TOKEN_KEY]);
+            }
+        });
 
         return $result;
     }
@@ -178,8 +179,10 @@ class GioHangService implements GioHangServiceInterface
 
                 foreach ($lines as $line) {
                     $product = $line->sanPham;
-                    if ($product === null || $product->trang_thai !== 'hoat_dong') {
-                        $warnings[] = 'Một sản phẩm trong giỏ không còn hoạt động.';
+                    if (! self::visible($product)) {
+                        $items[] = $this->unavailable($line->id, $line->san_pham_id, $line->so_luong);
+                        $warnings[] = 'Hãy xóa sản phẩm không còn bán.';
+
                         continue;
                     }
 
@@ -217,8 +220,10 @@ class GioHangService implements GioHangServiceInterface
                 foreach ($guestItems as $productId => $qty) {
                     /** @var SanPham|null $product */
                     $product = $products->get($productId);
-                    if ($product === null || $product->trang_thai !== 'hoat_dong') {
+                    if (! self::visible($product)) {
+                        $items[] = $this->unavailable($productId, $productId, $qty);
                         $warnings[] = "Sản phẩm #{$productId} không còn hoạt động.";
+
                         continue;
                     }
 
@@ -289,7 +294,7 @@ class GioHangService implements GioHangServiceInterface
 
         /** @var SanPham|null $product */
         $product = SanPham::query()->find($sanPhamId);
-        if ($product === null || $product->trang_thai !== 'hoat_dong') {
+        if (! self::visible($product)) {
             throw new BusinessException('Sản phẩm không tồn tại hoặc đã ngừng kinh doanh.', 'NOT_FOUND', 404);
         }
 
@@ -299,10 +304,11 @@ class GioHangService implements GioHangServiceInterface
         }
 
         if ($user !== null) {
-            DB::transaction(function () use ($user, $sanPhamId, $soLuong, $tonKho): void {
+            DB::transaction(function () use ($user, $sanPhamId, $soLuong): void {
+                User::lockForUpdate()->findOrFail($user->id);
                 $cart = GioHang::query()->where('user_id', $user->id)->lockForUpdate()->first();
                 if ($cart === null) {
-                    $cart = new GioHang();
+                    $cart = new GioHang;
                     $cart->user_id = $user->id;
                     $cart->save();
                 }
@@ -313,6 +319,11 @@ class GioHangService implements GioHangServiceInterface
                     ->lockForUpdate()
                     ->first();
 
+                $current = SanPham::lockForUpdate()->find($sanPhamId);
+                if (! self::visible($current)) {
+                    throw new BusinessException('Sản phẩm không còn bán.', 'PRODUCT_UNAVAILABLE', 409);
+                }
+                $tonKho = (int) $current->so_luong_ton;
                 $soLuongMoi = ($line ? (int) $line->so_luong : 0) + $soLuong;
                 if ($soLuongMoi > $tonKho) {
                     throw new BusinessException(
@@ -323,13 +334,13 @@ class GioHangService implements GioHangServiceInterface
                 }
 
                 if ($line === null) {
-                    $line = new ChiTietGioHang();
+                    $line = new ChiTietGioHang;
                     $line->gio_hang_id = $cart->id;
                     $line->san_pham_id = $sanPhamId;
                 }
 
                 $line->so_luong = $soLuongMoi;
-                $line->save();
+                $this->saveLine($line);
             });
         } else {
             $guestItems = $this->readGuestItems($session);
@@ -343,10 +354,8 @@ class GioHangService implements GioHangServiceInterface
             }
 
             $guestItems[$sanPhamId] = $soLuongMoi;
-            $session->put(self::SESSION_GUEST_CART_KEY, $guestItems);
-            if (! $session->has(self::SESSION_MERGE_TOKEN_KEY)) {
-                $session->put(self::SESSION_MERGE_TOKEN_KEY, (string) Str::uuid());
-            }
+            $session->put([self::SESSION_GUEST_CART_KEY => $guestItems, self::SESSION_MERGE_TOKEN_KEY => (string) Str::uuid()]);
+
         }
 
         return $this->layThongTinGioHang($user, $session);
@@ -366,37 +375,39 @@ class GioHangService implements GioHangServiceInterface
         }
 
         if ($user !== null) {
-            $cart = GioHang::query()->where('user_id', $user->id)->first();
-            if ($cart === null) {
-                throw new BusinessException('Không tìm thấy giỏ hàng.', 'NOT_FOUND', 404);
-            }
+            DB::transaction(function () use ($user, $lineId, $soLuong): void {
+                $cart = GioHang::query()->where('user_id', $user->id)->lockForUpdate()->first();
+                if ($cart === null) {
+                    throw new BusinessException('Không tìm thấy giỏ hàng.', 'NOT_FOUND', 404);
+                }
 
-            /** @var ChiTietGioHang|null $line */
-            $line = ChiTietGioHang::query()
-                ->with('sanPham')
-                ->where('id', $lineId)
-                ->where('gio_hang_id', $cart->id)
-                ->first();
+                /** @var ChiTietGioHang|null $line */
+                $line = ChiTietGioHang::query()
+                    ->with('sanPham')
+                    ->where('id', $lineId)
+                    ->where('gio_hang_id', $cart->id)
+                    ->lockForUpdate()->first();
 
-            if ($line === null) {
-                throw new BusinessException('Không tìm thấy sản phẩm trong giỏ hàng của bạn.', 'NOT_FOUND', 404);
-            }
+                if ($line === null) {
+                    throw new BusinessException('Không tìm thấy sản phẩm trong giỏ hàng của bạn.', 'NOT_FOUND', 404);
+                }
 
-            $product = $line->sanPham;
-            if ($product === null || $product->trang_thai !== 'hoat_dong') {
-                throw new BusinessException('Sản phẩm không còn kinh doanh.', 'PRODUCT_UNAVAILABLE', 409);
-            }
+                $product = $line->sanPham;
+                if (! self::visible($product)) {
+                    throw new BusinessException('Sản phẩm không còn kinh doanh.', 'PRODUCT_UNAVAILABLE', 409);
+                }
 
-            if ($soLuong > (int) $product->so_luong_ton) {
-                throw new BusinessException(
-                    "Sản phẩm \"{$product->ten}\" chỉ còn {$product->so_luong_ton} sản phẩm trong kho.",
-                    'INSUFFICIENT_STOCK',
-                    409
-                );
-            }
+                if ($soLuong > (int) $product->so_luong_ton) {
+                    throw new BusinessException(
+                        "Sản phẩm \"{$product->ten}\" chỉ còn {$product->so_luong_ton} sản phẩm trong kho.",
+                        'INSUFFICIENT_STOCK',
+                        409
+                    );
+                }
 
-            $line->so_luong = $soLuong;
-            $line->save();
+                $line->so_luong = $soLuong;
+                $this->saveLine($line);
+            });
         } else {
             $guestItems = $this->readGuestItems($session);
             if (! isset($guestItems[$lineId])) {
@@ -405,7 +416,7 @@ class GioHangService implements GioHangServiceInterface
 
             /** @var SanPham|null $product */
             $product = SanPham::query()->find($lineId);
-            if ($product === null || $product->trang_thai !== 'hoat_dong') {
+            if (! self::visible($product)) {
                 throw new BusinessException('Sản phẩm không còn kinh doanh.', 'PRODUCT_UNAVAILABLE', 409);
             }
 
@@ -418,7 +429,7 @@ class GioHangService implements GioHangServiceInterface
             }
 
             $guestItems[$lineId] = $soLuong;
-            $session->put(self::SESSION_GUEST_CART_KEY, $guestItems);
+            $session->put([self::SESSION_GUEST_CART_KEY => $guestItems, self::SESSION_MERGE_TOKEN_KEY => (string) Str::uuid()]);
         }
 
         return $this->layThongTinGioHang($user, $session);
@@ -455,7 +466,7 @@ class GioHangService implements GioHangServiceInterface
         }
 
         unset($guestItems[$lineId]);
-        $session->put(self::SESSION_GUEST_CART_KEY, $guestItems);
+        $session->put([self::SESSION_GUEST_CART_KEY => $guestItems, self::SESSION_MERGE_TOKEN_KEY => (string) Str::uuid()]);
     }
 
     /**
@@ -535,7 +546,7 @@ class GioHangService implements GioHangServiceInterface
     /**
      * Kiểm tra điều kiện hợp lệ của một mã giảm giá đối với user và giá trị đơn hàng.
      */
-    public function validateCouponEligibility(MaGiamGia $coupon, User $user, int $tongTienHang): void
+    public function validateCouponEligibility(MaGiamGia $coupon, User $user, int $tongTienHang, bool $locking = false): void
     {
         $now = now();
 
@@ -560,27 +571,20 @@ class GioHangService implements GioHangServiceInterface
             );
         }
 
-        $alreadyUsedByUser = SuDungMa::query()
-            ->where('ma_giam_gia_id', $coupon->id)
-            ->where('user_id', $user->id)
-            ->whereIn('trang_thai', [
-                TrangThaiSuDungMa::GIU_CHO->value,
-                TrangThaiSuDungMa::DA_SU_DUNG->value,
-            ])
-            ->exists();
+        // Use current reads after locking E09, even under REPEATABLE READ.
+        $usage = SuDungMa::where('ma_giam_gia_id', $coupon->id)
+            ->whereIn('trang_thai', [TrangThaiSuDungMa::GIU_CHO->value, TrangThaiSuDungMa::DA_SU_DUNG->value]);
+        if ($locking) {
+            $usage->lockForUpdate();
+        }
+        $alreadyUsedByUser = (clone $usage)->where('user_id', $user->id)->first(['id']) !== null;
 
         if ($alreadyUsedByUser) {
             throw new BusinessException("Bạn đã sử dụng mã \"{$coupon->ma}\" trước đó.", 'COUPON_ALREADY_USED', 409);
         }
 
         if ($coupon->gioi_han_su_dung !== null) {
-            $usedCount = SuDungMa::query()
-                ->where('ma_giam_gia_id', $coupon->id)
-                ->whereIn('trang_thai', [
-                    TrangThaiSuDungMa::GIU_CHO->value,
-                    TrangThaiSuDungMa::DA_SU_DUNG->value,
-                ])
-                ->count();
+            $usedCount = $locking ? $usage->orderBy('id')->get(['id'])->count() : $usage->count();
 
             if ($usedCount >= (int) $coupon->gioi_han_su_dung) {
                 throw new BusinessException("Mã \"{$coupon->ma}\" đã hết lượt sử dụng.", 'COUPON_OUT_OF_QUOTA', 409);
@@ -625,44 +629,12 @@ class GioHangService implements GioHangServiceInterface
             $session->put(self::SESSION_COUPONS_KEY, $validIds);
         }
 
-        usort($validCoupons, function (MaGiamGia $a, MaGiamGia $b): int {
-            if ($a->loai_giam_gia === $b->loai_giam_gia) {
-                return $a->id <=> $b->id;
-            }
-
-            return $a->loai_giam_gia === LoaiGiamGia::PHAN_TRAM ? -1 : 1;
-        });
-
-        $giamPhanTram = 0;
-        $giamCoDinh = 0;
-        $remainingAmount = $tongTienHang;
+        [$giamPhanTram,$giamCoDinh,$snapshots] = CouponCalculator::calculate($tongTienHang, $validCoupons);
         $details = [];
-
-        foreach ($validCoupons as $coupon) {
-            if ($remainingAmount <= 0) {
-                break;
-            }
-
-            $coSoTinhGiam = $remainingAmount;
-
-            if ($coupon->loai_giam_gia === LoaiGiamGia::PHAN_TRAM) {
-                $rawDiscount = (int) floor(($coSoTinhGiam * (int) $coupon->gia_tri) / 100);
-                if ($coupon->giam_toi_da !== null) {
-                    $rawDiscount = min($rawDiscount, (int) $coupon->giam_toi_da);
-                }
-                $soTienGiam = min($coSoTinhGiam, max(0, $rawDiscount));
-                $giamPhanTram += $soTienGiam;
-            } else {
-                $soTienGiam = min($coSoTinhGiam, max(0, (int) $coupon->gia_tri));
-                $giamCoDinh += $soTienGiam;
-            }
-
-            if ($soTienGiam <= 0) {
-                continue;
-            }
-
-            $remainingAmount -= $soTienGiam;
-
+        foreach ($snapshots as $snapshot) {
+            $coupon = $snapshot['coupon'];
+            $coSoTinhGiam = $snapshot['co_so_tinh_giam'];
+            $soTienGiam = $snapshot['so_tien_giam'];
             $details[] = [
                 'id' => $coupon->id,
                 'ma' => $coupon->ma,
@@ -697,9 +669,11 @@ class GioHangService implements GioHangServiceInterface
             $id = (int) $productId;
             $count = (int) $qty;
             if ($id > 0 && $count > 0) {
-                $normalized[$id] = $count;
+                $normalized[$id] = ($normalized[$id] ?? 0) + $count;
             }
         }
+
+        ksort($normalized);
 
         return $normalized;
     }
@@ -718,9 +692,29 @@ class GioHangService implements GioHangServiceInterface
         )));
     }
 
+    public static function visible(?SanPham $product): bool
+    {
+        return $product?->trang_thai === 'hoat_dong' && $product->danhMuc?->trang_thai === 'hoat_dong';
+    }
+
+    private function unavailable(int $id, int $product, int $quantity): array
+    {
+        return ['id' => $id, 'san_pham_id' => $product, 'ma_san_pham' => '—', 'slug' => null, 'ten' => 'Sản phẩm không còn bán', 'hinh_anh' => null, 'don_gia' => 0, 'so_luong' => $quantity, 'so_luong_ton' => 0, 'thanh_tien' => 0, 'hop_le' => false];
+    }
+
+    private function saveLine(ChiTietGioHang $line): void
+    {
+        // BR66 uses updated_at as a version. Writers hold the line lock.
+        // The SQL column stores seconds, so successive edits must advance it.
+        if ($line->exists && $line->isDirty('so_luong') && $line->updated_at) {
+            $line->updated_at = now()->max($line->updated_at->copy()->addSecond());
+        }
+        $line->save();
+    }
+
     private function ensureNotAdmin(?User $user): void
     {
-        if ($user !== null && $user->vai_tro === VaiTro::ADMIN) {
+        if ($user !== null && (! $user->dangHoatDong() || ! $user->laCustomer())) {
             throw new BusinessException('Tài khoản quản trị không thể sử dụng giỏ hàng.', 'FORBIDDEN', 403);
         }
     }

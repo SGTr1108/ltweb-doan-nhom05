@@ -31,7 +31,8 @@
                     <form action="{{ route('admin.san-pham.ton-kho', $sanPham) }}" method="post" novalidate>
                         @csrf
                         <div class="mb-3">
-                            <label for="so_luong_thay_doi" class="form-label">Số lượng thay đổi (+ nhập / - xuất) *</label>
+                            <input type="hidden" name="operation_id" value="{{ \Illuminate\Support\Str::uuid() }}">
+<label for="so_luong_thay_doi" class="form-label">Số lượng thay đổi (+ nhập / - xuất) *</label>
                             <input type="number" id="so_luong_thay_doi" name="so_luong_thay_doi" class="form-control @error('so_luong_thay_doi') is-invalid @enderror" required>
                             @error('so_luong_thay_doi') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>

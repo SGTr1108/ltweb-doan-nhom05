@@ -28,6 +28,14 @@
 
                 <div class="h4 fw-bold text-danger my-3">{{ number_format($product->gia_ban, 0, ',', '.') }} đ</div>
 
+                @if($product->so_luong_ton > 0 && !auth()->user()?->laAdmin())
+                    <form data-submit-once method="post" action="{{ route('cart.store') }}" class="d-flex gap-2 mb-3">
+                        @csrf
+                        <input type="hidden" name="san_pham_id" value="{{ $product->id }}">
+                        <label>Số lượng <input class="form-control" name="so_luong" type="number" min="1" max="{{ min(1000,$product->so_luong_ton) }}" value="1" required></label>
+                        <button class="btn btn-primary align-self-end">Thêm vào giỏ hàng</button>
+                    </form>
+                @endif
                 <p class="mb-2"><strong>Mã sản phẩm:</strong> {{ $product->ma_san_pham }}</p>
                 @if($product->tac_gia)
                     <p class="mb-2"><strong>Tác giả:</strong> {{ $product->tac_gia }}</p>

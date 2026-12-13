@@ -7,7 +7,6 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Services\GioHangService;
 use App\Support\ApiResponse;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -18,7 +17,7 @@ class GioHangApiController extends Controller
     ) {}
 
     // API03: GET /api/v1/gio-hang
-    public function show(Request $request): JsonResponse
+    public function show(Request $request): Response
     {
         $cart = $this->gioHangService->layThongTinGioHang(
             $request->user(),
@@ -29,7 +28,7 @@ class GioHangApiController extends Controller
     }
 
     // API04: POST /api/v1/gio-hang
-    public function store(Request $request): JsonResponse
+    public function store(Request $request): Response
     {
         $validated = $request->validate([
             'san_pham_id' => ['required', 'integer', 'min:1'],
@@ -47,11 +46,15 @@ class GioHangApiController extends Controller
             (int) $validated['so_luong']
         );
 
+        if ($request->routeIs('cart.*')) {
+            return redirect()->route('gio-hang.index')->with('success', 'Đã cập nhật giỏ hàng.');
+        }
+
         return ApiResponse::created($cart, 'Đã thêm sản phẩm vào giỏ hàng.');
     }
 
     // API05: PATCH /api/v1/gio-hang/{id}
-    public function update(Request $request, int $id): JsonResponse
+    public function update(Request $request, int $id): Response
     {
         $validated = $request->validate([
             'so_luong' => ['required', 'integer', 'min:1', 'max:1000'],
@@ -67,6 +70,10 @@ class GioHangApiController extends Controller
             (int) $validated['so_luong']
         );
 
+        if ($request->routeIs('cart.*')) {
+            return redirect()->route('gio-hang.index')->with('success', 'Đã cập nhật giỏ hàng.');
+        }
+
         return ApiResponse::success($cart, 'Đã cập nhật số lượng sản phẩm.');
     }
 
@@ -79,11 +86,15 @@ class GioHangApiController extends Controller
             $id
         );
 
+        if ($request->routeIs('cart.*')) {
+            return redirect()->route('gio-hang.index')->with('success', 'Đã cập nhật giỏ hàng.');
+        }
+
         return ApiResponse::noContent();
     }
 
     // API07: POST /api/v1/ma-giam-gia/ap-dung
-    public function applyCoupon(Request $request): JsonResponse
+    public function applyCoupon(Request $request): Response
     {
         $validated = $request->validate([
             'ma' => ['required', 'string', 'max:30'],
@@ -97,6 +108,10 @@ class GioHangApiController extends Controller
             (string) $validated['ma']
         );
 
+        if ($request->routeIs('cart.*')) {
+            return redirect()->route('gio-hang.index')->with('success', 'Đã cập nhật giỏ hàng.');
+        }
+
         return ApiResponse::success($cart, 'Đã áp dụng mã giảm giá.');
     }
 
@@ -108,6 +123,10 @@ class GioHangApiController extends Controller
             $request->session(),
             $id
         );
+
+        if ($request->routeIs('cart.*')) {
+            return redirect()->route('gio-hang.index')->with('success', 'Đã cập nhật giỏ hàng.');
+        }
 
         return ApiResponse::noContent();
     }

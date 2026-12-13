@@ -13,7 +13,7 @@
     </a>
 </div>
 
-<div id="cart-alert-box">
+<div id="cart-region"><div id="cart-alert-box" role="status">
     @if (!empty($cart['warnings']))
         <div class="alert alert-warning">
             <ul class="mb-0 ps-3">
@@ -78,7 +78,7 @@
                                                 </a>
                                                 <small class="text-muted">Mã: {{ $item['ma_san_pham'] }} · Còn {{ $item['so_luong_ton'] }} quyển</small>
                                                 @if (!$item['hop_le'])
-                                                    <span class="badge bg-danger d-block mt-1" style="width: fit-content;">Vượt tồn kho</span>
+                                                    <span class="badge bg-danger d-block mt-1" style="width: fit-content;">Cần cập nhật hoặc xóa</span>
                                                 @endif
                                             </div>
                                         </div>
@@ -87,28 +87,28 @@
                                         {{ number_format($item['don_gia'], 0, ',', '.') }}đ
                                     </td>
                                     <td>
-                                        <div class="input-group input-group-sm justify-content-center">
-                                            <button type="button" class="btn btn-outline-secondary btn-qty-minus" aria-label="Giảm số lượng">
-                                                <i class="bi bi-dash"></i>
-                                            </button>
-                                            <input type="number"
-                                                   class="form-control text-center input-line-qty"
-                                                   value="{{ $item['so_luong'] }}"
-                                                   min="1"
-                                                   max="{{ max(1, $item['so_luong_ton']) }}"
-                                                   aria-label="Số lượng">
-                                            <button type="button" class="btn btn-outline-secondary btn-qty-plus" aria-label="Tăng số lượng">
-                                                <i class="bi bi-plus"></i>
-                                            </button>
-                                        </div>
+                                        @if($item['so_luong_ton'] > 0)
+                                        <form data-cart method="post" action="{{ route('cart.update',$item['id']) }}" data-api="{{ route('api.gio-hang.update',$item['id']) }}" class="input-group input-group-sm">
+                                            @csrf
+                                            @method('PATCH')
+                                            <input type="number" name="so_luong" class="form-control" value="{{ $item['so_luong'] }}" min="1" max="{{ min(1000,$item['so_luong_ton']) }}" aria-label="Số lượng" required>
+                                            <button class="btn btn-outline-secondary">Cập nhật</button>
+                                        </form>
+                                        @else
+                                            {{ $item['so_luong'] }}
+                                        @endif
                                     </td>
                                     <td class="text-end fw-semibold text-nowrap line-subtotal">
                                         {{ number_format($item['thanh_tien'], 0, ',', '.') }}đ
                                     </td>
                                     <td class="text-end">
-                                        <button type="button" class="btn btn-sm btn-outline-danger btn-remove-line" title="Xóa khỏi giỏ">
-                                            <i class="bi bi-trash"></i>
-                                        </button>
+                                        <form data-cart method="post" action="{{ route('cart.destroy',$item['id']) }}" data-api="{{ route('api.gio-hang.destroy',$item['id']) }}">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button class="btn btn-sm btn-outline-danger btn-remove-line" title="Xóa khỏi giỏ">
+                                                    <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
                                     </td>
                                 </tr>
                             @endforeach
@@ -131,9 +131,10 @@
                     </p>
 
                     @auth
-                        <form id="apply-coupon-form" class="d-flex gap-2 mb-3">
+                        <form data-cart method="post" action="{{ route('cart.apply') }}" data-api="{{ route('api.ma-giam-gia.ap-dung') }}" class="d-flex gap-2 mb-3">
+                            @csrf
                             <input type="text"
-                                   id="coupon-code-input"
+                                   id="coupon-code-input" name="ma"
                                    class="form-control text-uppercase"
                                    placeholder="Nhập mã (VD: SINHVIEN10)"
                                    maxlength="30"
@@ -153,12 +154,14 @@
                                             Giảm: -{{ number_format($coupon['so_tien_giam'], 0, ',', '.') }}đ
                                         </div>
                                     </div>
-                                    <button type="button"
-                                            class="btn btn-sm btn-link text-danger text-decoration-none btn-remove-coupon"
+                                    <form data-cart method="post" action="{{ route('cart.remove',$coupon['id']) }}" data-api="{{ route('api.ma-giam-gia.destroy',$coupon['id']) }}">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button class="btn btn-sm btn-link text-danger text-decoration-none btn-remove-coupon"
                                             data-coupon-id="{{ $coupon['id'] }}"
                                             title="Gỡ mã">
                                         <i class="bi bi-x-lg"></i>
-                                    </button>
+                                    </button></form>
                                 </div>
                             @endforeach
                         </div>
@@ -217,169 +220,5 @@
         </div>
     </div>
 @endif
+</div>
 @endsection
-
-@push('scripts')
-<script>
-document.addEventListener('DOMContentLoaded', () => {
-    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-    const alertBox = document.getElementById('cart-alert-box');
-
-    const formatMoney = (value) => new Intl.NumberFormat('vi-VN').format(Number(value || 0)) + 'đ';
-
-    const showAlert = (message, type = 'danger') => {
-        if (!alertBox) return;
-        alertBox.innerHTML = `<div class="alert alert-${type} alert-dismissible fade show" role="alert">
-            ${message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
-        </div>`;
-    };
-
-    const syncSummary = (cartData) => {
-        if (!cartData) return;
-        if (!cartData.items || cartData.items.length === 0) {
-            window.location.reload();
-            return;
-        }
-
-        const totalQtyEl = document.getElementById('cart-total-qty');
-        const subtotalEl = document.getElementById('summary-subtotal');
-        const pctEl = document.getElementById('summary-percent-discount');
-        const fixEl = document.getElementById('summary-fixed-discount');
-        const afterEl = document.getElementById('summary-after-discount');
-
-        if (totalQtyEl) totalQtyEl.textContent = cartData.tong_so_luong;
-        if (subtotalEl) subtotalEl.textContent = formatMoney(cartData.tong_tien_hang);
-        if (pctEl) pctEl.textContent = '-' + formatMoney(cartData.giam_gia_phan_tram);
-        if (fixEl) fixEl.textContent = '-' + formatMoney(cartData.giam_gia_co_dinh);
-        if (afterEl) afterEl.textContent = formatMoney(cartData.tam_tinh_sau_giam);
-
-        cartData.items.forEach((item) => {
-            const row = document.querySelector(`tr[data-line-id="${item.id}"]`);
-            if (!row) return;
-            const qtyInput = row.querySelector('.input-line-qty');
-            const subEl = row.querySelector('.line-subtotal');
-            if (qtyInput) qtyInput.value = item.so_luong;
-            if (subEl) subEl.textContent = formatMoney(item.thanh_tien);
-        });
-
-        const couponListEl = document.getElementById('applied-coupons-list');
-        if (couponListEl && Array.isArray(cartData.coupons)) {
-            couponListEl.innerHTML = cartData.coupons.map((c) => `
-                <div class="d-flex justify-content-between align-items-center p-2 rounded border bg-light" data-coupon-id="${c.id}">
-                    <div>
-                        <span class="badge bg-success me-1">${c.ma}</span>
-                        <small class="fw-semibold">${c.ten}</small>
-                        <div class="small text-success">Giảm: -${formatMoney(c.so_tien_giam)}</div>
-                    </div>
-                    <button type="button" class="btn btn-sm btn-link text-danger text-decoration-none btn-remove-coupon" data-coupon-id="${c.id}" title="Gỡ mã">
-                        <i class="bi bi-x-lg"></i>
-                    </button>
-                </div>
-            `).join('');
-        }
-    };
-
-    const callApi = async (url, method, body = null) => {
-        const options = {
-            method,
-            headers: {
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': csrfToken,
-            },
-        };
-        if (body !== null) {
-            options.headers['Content-Type'] = 'application/json';
-            options.body = JSON.stringify(body);
-        }
-        const res = await fetch(url, options);
-        if (res.status === 204) {
-            return { success: true, noContent: true };
-        }
-        const json = await res.json();
-        if (!res.ok || !json.success) {
-            throw new Error(json.message || 'Có lỗi xảy ra khi cập nhật giỏ hàng.');
-        }
-        return json;
-    };
-
-    const itemsBody = document.getElementById('cart-items-body');
-    if (itemsBody) {
-        itemsBody.addEventListener('click', async (e) => {
-            const row = e.target.closest('tr[data-line-id]');
-            if (!row) return;
-            const lineId = row.dataset.lineId;
-            const input = row.querySelector('.input-line-qty');
-            const currentQty = parseInt(input?.value || '1', 10);
-
-            try {
-                if (e.target.closest('.btn-qty-minus')) {
-                    if (currentQty <= 1) return;
-                    const res = await callApi(`/api/v1/gio-hang/${lineId}`, 'PATCH', { so_luong: currentQty - 1 });
-                    syncSummary(res.data);
-                } else if (e.target.closest('.btn-qty-plus')) {
-                    const res = await callApi(`/api/v1/gio-hang/${lineId}`, 'PATCH', { so_luong: currentQty + 1 });
-                    syncSummary(res.data);
-                } else if (e.target.closest('.btn-remove-line')) {
-                    await callApi(`/api/v1/gio-hang/${lineId}`, 'DELETE');
-                    row.remove();
-                    const fresh = await callApi('/api/v1/gio-hang', 'GET');
-                    syncSummary(fresh.data);
-                }
-            } catch (err) {
-                showAlert(err.message, 'danger');
-            }
-        });
-
-        itemsBody.addEventListener('change', async (e) => {
-            const input = e.target.closest('.input-line-qty');
-            if (!input) return;
-            const row = input.closest('tr[data-line-id]');
-            const lineId = row.dataset.lineId;
-            const newQty = Math.max(1, parseInt(input.value || '1', 10));
-            try {
-                const res = await callApi(`/api/v1/gio-hang/${lineId}`, 'PATCH', { so_luong: newQty });
-                syncSummary(res.data);
-            } catch (err) {
-                showAlert(err.message, 'danger');
-            }
-        });
-    }
-
-    const couponForm = document.getElementById('apply-coupon-form');
-    if (couponForm) {
-        couponForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const input = document.getElementById('coupon-code-input');
-            const code = (input?.value || '').trim();
-            if (!code) return;
-            try {
-                const res = await callApi('/api/v1/ma-giam-gia/ap-dung', 'POST', { ma: code });
-                input.value = '';
-                syncSummary(res.data);
-                showAlert('Áp dụng mã giảm giá thành công.', 'success');
-            } catch (err) {
-                showAlert(err.message, 'danger');
-            }
-        });
-    }
-
-    const couponList = document.getElementById('applied-coupons-list');
-    if (couponList) {
-        couponList.addEventListener('click', async (e) => {
-            const btn = e.target.closest('.btn-remove-coupon');
-            if (!btn) return;
-            const couponId = btn.dataset.couponId;
-            try {
-                await callApi(`/api/v1/ma-giam-gia/${couponId}`, 'DELETE');
-                const fresh = await callApi('/api/v1/gio-hang', 'GET');
-                syncSummary(fresh.data);
-                showAlert('Đã gỡ mã giảm giá.', 'info');
-            } catch (err) {
-                showAlert(err.message, 'danger');
-            }
-        });
-    }
-});
-</script>
-@endpush

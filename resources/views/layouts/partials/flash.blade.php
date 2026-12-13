@@ -32,3 +32,7 @@
         </ul>
     </div>
 @endif
+
+@foreach(session('cart_warnings',[]) as $warning)
+    <div class="alert alert-warning" role="status">{{ $warning }}</div>
+@endforeach

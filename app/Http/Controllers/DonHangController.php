@@ -15,11 +15,13 @@ use App\Models\KhuKyTucXa;
 use App\Models\User;
 use App\Services\DonHangService;
 use App\Services\GioHangService;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class DonHangController extends Controller
 {
@@ -35,9 +37,9 @@ class DonHangController extends Controller
         $user = $request->user();
         $cart = $this->gioHangService->layThongTinGioHang($user, $request->session());
 
-        if ($cart['items'] === []) {
+        if ($cart['items'] === [] || collect($cart['items'])->contains('hop_le', false)) {
             return redirect()->route('gio-hang.index')
-                ->with('error', 'Giỏ hàng của bạn đang trống, vui lòng chọn sản phẩm trước khi đặt hàng.');
+                ->with('error', 'Giỏ hàng trống hoặc có dòng không hợp lệ. Hãy kiểm tra số lượng và xóa sản phẩm không còn bán.');
         }
 
         $diaChis = DiaChi::query()
@@ -65,7 +67,7 @@ class DonHangController extends Controller
     }
 
     // POST /dat-hang
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request): View|RedirectResponse
     {
         $validated = $request->validate([
             'idempotency_key' => ['required', 'uuid'],
@@ -91,21 +93,35 @@ class DonHangController extends Controller
         $user = $request->user();
 
         try {
+            foreach (['dia_chi_id' => 'giao_ngoai_ky_tuc_xa', 'khu_ky_tuc_xa_id' => 'giao_ky_tuc_xa'] as $field => $method) {
+                $validated[$field] = $validated['hinh_thuc_nhan_hang'] === $method ? (int) $validated[$field] : null;
+            }
+            $validated['ghi_chu_khach_hang'] ??= null;
+            if ($request->routeIs('dat-hang.preview')) {
+                return view('dat-hang.confirm', $this->donHangService->preview($user, $request->session(), $validated));
+            }
+            if ($request->filled('confirmation')) {
+                $validated['confirmation'] = $request->validate(['confirmation' => ['string']])['confirmation'];
+            }
             $order = $this->donHangService->taoDonHang($user, $request->session(), $validated);
         } catch (BusinessException $e) {
-            return back()->withInput()->with('error', $e->getMessage());
+            return redirect()->route('dat-hang.create')->withInput($request->except('idempotency_key'))->with('error', $e->getMessage());
         }
 
         // Sau khi commit DB: nếu chọn MoMo và tổng thanh toán > 0 thì khởi tạo cổng MoMo (IC03)
         if (
-            $order->phuong_thuc_thanh_toan === PhuongThucThanhToan::MOMO
-            && (int) $order->tong_thanh_toan > 0
-            && app()->bound(ThanhToanServiceInterface::class)
+            $order->wasRecentlyCreated && $order->phuong_thuc_thanh_toan === PhuongThucThanhToan::MOMO
         ) {
-            $paymentResult = app(ThanhToanServiceInterface::class)->khoiTaoMoMo($order);
-            if ($paymentResult->paymentUrl) {
-                return redirect()->away($paymentResult->paymentUrl);
+            try {
+                $payment = app(ThanhToanServiceInterface::class)->khoiTaoMoMo($order);
+                if ($payment->paymentUrl) {
+                    return redirect()->away($payment->paymentUrl, 303);
+                }
+            } catch (HttpExceptionInterface|BusinessException|ConnectionException $e) {
+                // The order is durable. A retry must use IC03 with this order code.
             }
+
+            return redirect()->route('don-hang.show', ['ma' => $order->ma_don_hang])->with('error', 'Đơn đã lưu. Kiểm tra trạng thái trước khi thử lại MoMo.');
         }
 
         return redirect()->route('dat-hang.ket-qua', ['ma' => $order->ma_don_hang])

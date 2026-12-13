@@ -15,6 +15,7 @@ use App\Models\SanPham;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class AdminOrderAndStatsTest extends TestCase
@@ -30,7 +31,7 @@ class AdminOrderAndStatsTest extends TestCase
         parent::setUp();
         $this->withoutVite();
 
-        $admin = new User();
+        $admin = new User;
         $admin->forceFill([
             'name' => 'Admin Stats',
             'email' => 'admin.stats@test.local',
@@ -41,7 +42,7 @@ class AdminOrderAndStatsTest extends TestCase
         ])->save();
         $this->admin = $admin;
 
-        $customer = new User();
+        $customer = new User;
         $customer->forceFill([
             'name' => 'Customer Stats',
             'email' => 'customer.stats@test.local',
@@ -59,10 +60,12 @@ class AdminOrderAndStatsTest extends TestCase
 
         // Không thể nhảy cóc từ cho_xac_nhan sang hoan_tat
         $this->actingAs($this->admin)->patch("/admin/don-hang/{$order->id}/trang-thai", [
+            'operation_id' => (string) Str::uuid(),
             'trang_thai_moi' => TrangThaiDonHang::HOAN_TAT->value,
         ])->assertSessionHas('error');
 
         $this->actingAs($this->admin)->patch("/admin/don-hang/{$order->id}/trang-thai", [
+            'operation_id' => (string) Str::uuid(),
             'trang_thai_moi' => TrangThaiDonHang::DANG_CHUAN_BI->value,
             'ly_do' => 'Đã tiếp nhận đơn',
         ])->assertSessionHas('success');
@@ -93,7 +96,7 @@ class AdminOrderAndStatsTest extends TestCase
         $this->createOrder('DH-CANCEL-01', TrangThaiDonHang::DA_HUY, TrangThaiThanhToan::CHUA_THANH_TOAN, 900000);
         $this->createOrder('DH-PENDING-01', TrangThaiDonHang::CHO_XAC_NHAN, TrangThaiThanhToan::CHUA_THANH_TOAN, 50000);
 
-        $ct = new ChiTietDon();
+        $ct = new ChiTietDon;
         $ct->forceFill([
             'don_hang_id' => $completedOrder->id,
             'san_pham_id' => $lowSp->id,
@@ -122,7 +125,7 @@ class AdminOrderAndStatsTest extends TestCase
         TrangThaiThanhToan $paymentStatus,
         int $total
     ): DonHang {
-        $order = new DonHang();
+        $order = new DonHang;
         $order->forceFill([
             'ma_don_hang' => $code,
             'user_id' => $this->customer->id,

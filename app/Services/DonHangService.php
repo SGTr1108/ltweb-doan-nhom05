@@ -12,7 +12,6 @@ use App\DTOs\ExpiryResult;
 use App\DTOs\RefundReason;
 use App\DTOs\VerifiedGatewayResult;
 use App\Enums\HinhThucNhanHang;
-use App\Enums\LoaiGiamGia;
 use App\Enums\PhuongThucThanhToan;
 use App\Enums\TrangThaiDonHang;
 use App\Enums\TrangThaiGiaoDich;
@@ -23,7 +22,6 @@ use App\Exceptions\BusinessException;
 use App\Models\CauHinhGiaoHang;
 use App\Models\ChiTietDon;
 use App\Models\ChiTietGioHang;
-use App\Models\DiaChi;
 use App\Models\DonHang;
 use App\Models\DonHangMaGiamGia;
 use App\Models\GiaoDichThanhToan;
@@ -35,8 +33,8 @@ use App\Models\SanPham;
 use App\Models\SuDungMa;
 use App\Models\User;
 use Carbon\CarbonInterface;
-use DateTimeImmutable;
 use Illuminate\Contracts\Session\Session;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -58,10 +56,92 @@ class DonHangService implements DonHangServiceInterface
     ) {}
 
     /**
-     * Tạo đơn hàng mới từ giỏ hàng của Customer trong DB::transaction với khóa thứ tự cố định.
+     * Chốt thông tin giỏ và báo phí trước transaction ghi đơn.
      *
-     * @param array<string, mixed> $payload
+     * @param  array<string, mixed>  $payload
      */
+    public function preview(User $user, Session $session, array $payload): array
+    {
+        $key = 'checkout.'.$user->id.'.'.$payload['idempotency_key'];
+        if ($session->has($key) || DonHang::where('user_id', $user->id)->where('idempotency_key', $payload['idempotency_key'])->exists()) {
+            throw new BusinessException('Yêu cầu đã dùng. Vui lòng xác nhận lại.', 'IDEMPOTENCY_CONFLICT', 409);
+        }
+        $previousOrder = DonHang::where('user_id', $user->id)->max('id');
+        $cart = $this->gioHangService->layThongTinGioHang($user, $session);
+        if (! $cart['items'] || collect($cart['items'])->contains('hop_le', false)) {
+            throw new BusinessException('Kiểm tra lại giỏ hàng.', 'INVALID_CART', 409);
+        }
+        $method = HinhThucNhanHang::from($payload['hinh_thuc_nhan_hang']);
+        $quote = app(GiaoHangServiceInterface::class)->tinhPhi($user, $method, $payload['dia_chi_id'] ?? null, $payload['khu_ky_tuc_xa_id'] ?? null);
+        $total = $cart['tam_tinh_sau_giam'] + $quote->fee;
+        if ($payload['phuong_thuc_thanh_toan'] === 'momo' && $total > 0 && ($total < 1000 || $total > 50000000)) {
+            throw new BusinessException('Số tiền ngoài giới hạn MoMo, vui lòng chọn COD.', 'INVALID_AMOUNT', 422);
+        }
+        $lines = [];
+        $versions = ChiTietGioHang::where('gio_hang_id', $cart['cart_id'])->get()->keyBy('id');
+        foreach ($cart['items'] as $item) {
+            $lines[$item['id']] = [$item['san_pham_id'], $item['so_luong'], $item['don_gia'], $versions->get($item['id'])?->getRawOriginal('updated_at')];
+        }
+        ksort($lines);
+        $couponIds = $session->get(GioHangService::SESSION_COUPONS_KEY, []);
+        sort($couponIds);
+        ksort($payload);
+        $intent = compact('payload', 'quote', 'lines', 'couponIds', 'total', 'previousOrder');
+        $intent['discounts'] = array_column($cart['coupons'], 'so_tien_giam', 'id');
+        // The original confirmation can recover a committed order even after session expiry.
+        $confirmation = base64_encode(json_encode(['lines' => $lines, 'snapshot' => hash('sha256', serialize($intent))], JSON_THROW_ON_ERROR));
+        $intent['confirmation'] = $confirmation;
+        $bucket = 'checkout.'.$user->id;
+        $recent = array_filter($session->get($bucket, []), fn ($entry) => ! $entry['quote']->isExpired(now()->toImmutable()));
+        $session->put($bucket, array_slice($recent, -9, null, true));
+        $session->put($key, $intent);
+
+        return compact('payload', 'cart', 'quote', 'total', 'confirmation');
+    }
+
+    private function cleanupCart(DonHang $order, string $confirmation, Session $session, array $couponIds): void
+    {
+        // The proof has been matched against E12.request_hash before use.
+        $lines = json_decode(base64_decode($confirmation, true), true, 512, JSON_THROW_ON_ERROR)['lines'];
+        DB::afterCommit(function () use ($lines, $order, $session, $couponIds) {
+            if ($order->wasRecentlyCreated) {
+                $current = $session->get(GioHangService::SESSION_COUPONS_KEY, []);
+                sort($current);
+                if ($current === $couponIds) {
+                    $session->forget(GioHangService::SESSION_COUPONS_KEY);
+                }
+            }
+            try {
+                DB::transaction(function () use ($order, $lines) {
+                    $cart = GioHang::where('user_id', $order->user_id)->lockForUpdate()->first();
+                    if (! $cart) {
+                        return;
+                    }
+                    foreach ($lines as $id => [$product,$qty,$price,$version]) {
+                        ChiTietGioHang::whereKey($id)->where('gio_hang_id', $cart->id)
+                            ->where('san_pham_id', $product)->where('so_luong', $qty)
+                            ->where('updated_at', $version)->delete();
+                    }
+                }, 3);
+            } catch (QueryException $error) {
+                report($error);
+                $session->flash('warning', 'Đơn đã được lưu. Vui lòng kiểm tra giỏ hàng trước khi đặt tiếp.');
+            }
+        });
+    }
+
+    private function verifyQuote(User $user, DeliveryQuote $quote): void
+    {
+        $config = CauHinhGiaoHang::lockForUpdate()->find(1);
+        $dorm = $quote->dormSnapshot;
+        $address = $quote->addressSnapshot;
+        if ($quote->isExpired(now()->toImmutable()) || $config?->toArray() !== $quote->configSnapshot
+            || ($dorm && KhuKyTucXa::where('trang_thai', 1)->lockForUpdate()->find($dorm['id'])?->only(array_keys($dorm)) !== $dorm)
+            || ($address && $user->diaChis()->lockForUpdate()->find($address['id'])?->only(array_keys($address)) !== $address)) {
+            throw new BusinessException('Báo phí đã thay đổi hoặc hết hạn. Hãy xác nhận lại.', 'QUOTE_CHANGED', 409);
+        }
+    }
+
     public function taoDonHang(User $user, Session $session, array $payload): DonHang
     {
         if ($user->vai_tro !== VaiTro::CUSTOMER) {
@@ -77,24 +157,31 @@ class DonHangService implements DonHangServiceInterface
             );
         }
 
-        $method = HinhThucNhanHang::from((string)$payload['hinh_thuc_nhan_hang']);
-        $paymentMethodInput = PhuongThucThanhToan::from((string)$payload['phuong_thuc_thanh_toan']);
+        $method = HinhThucNhanHang::from((string) $payload['hinh_thuc_nhan_hang']);
+        $paymentMethodInput = PhuongThucThanhToan::from((string) $payload['phuong_thuc_thanh_toan']);
         if ($paymentMethodInput === PhuongThucThanhToan::KHONG_CAN_THANH_TOAN) {
             throw new BusinessException('Phương thức thanh toán lựa chọn không hợp lệ.', 'VALIDATION_ERROR', 422);
         }
 
-        $addressId = isset($payload['dia_chi_id']) &&$payload['dia_chi_id'] !== ''
+        $addressId = isset($payload['dia_chi_id']) && $payload['dia_chi_id'] !== ''
             ? (int) $payload['dia_chi_id']
             : null;
-        $dormId = isset($payload['khu_ky_tuc_xa_id']) &&$payload['khu_ky_tuc_xa_id'] !== ''
+        $dormId = isset($payload['khu_ky_tuc_xa_id']) && $payload['khu_ky_tuc_xa_id'] !== ''
             ? (int) $payload['khu_ky_tuc_xa_id']
             : null;
 
-        $quote =$this->resolveDeliveryQuote($user,$method, $addressId,$dormId);
+        $intent = $session->get('checkout.'.$user->id.'.'.$idempotencyKey);
+        $confirmation = $payload['confirmation'] ?? $intent['confirmation'] ?? null;
+        unset($payload['confirmation']);
+        ksort($payload);
+        if (! $confirmation) {
+            throw new BusinessException('Vui lòng xác nhận lại đơn hàng.', 'INVALID_INTENT', 409);
+        }
 
-        $rawCoupons = $session->get(GioHangService::SESSION_COUPONS_KEY, []);$couponIds = array_values(array_unique(array_filter(
-            array_map('intval', is_array($rawCoupons) ?$rawCoupons : []),
-            fn (int $id) =>$id > 0
+        $rawCoupons = $session->get(GioHangService::SESSION_COUPONS_KEY, []);
+        $couponIds = array_values(array_unique(array_filter(
+            array_map('intval', is_array($rawCoupons) ? $rawCoupons : []),
+            fn (int $id) => $id > 0
         )));
         sort($couponIds);
 
@@ -107,26 +194,27 @@ class DonHangService implements DonHangServiceInterface
             'so_dien_thoai_nhan' => trim((string) $payload['so_dien_thoai_nhan']),
             'ghi_chu_khach_hang' => isset($payload['ghi_chu_khach_hang']) ? trim((string) $payload['ghi_chu_khach_hang']) : null,
         ];
-        $requestHash = hash('sha256', (string) json_encode($normalizedRequest, JSON_UNESCAPED_UNICODE));
+        $requestHash = hash('sha256', json_encode([$user->id, $idempotencyKey, $normalizedRequest, $confirmation], JSON_THROW_ON_ERROR));
 
-        /** @var DonHang $order */$order = DB::transaction(function () use (
-            $user,$idempotencyKey,
-            $requestHash,$normalizedRequest,
-            $method,$paymentMethodInput,
-            $addressId,$dormId,
-            $quote,$couponIds
+        /** @var DonHang $order */ $order = DB::transaction(function () use (
+            $user, $idempotencyKey,
+            $requestHash, $normalizedRequest,
+            $method, $paymentMethodInput,
+            $addressId, $dormId,
+            $confirmation, $couponIds, $intent, $payload
         ): DonHang {
             // 1. Khóa User theo thứ tự chuẩn
-            User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $user = User::lockForUpdate()->findOrFail($user->id);
+            abort_unless($user->laCustomer() && $user->dangHoatDong(), 403);
 
             // Kiểm tra idempotency sau khi khóa User
             $existingOrder = DonHang::query()
                 ->where('user_id', $user->id)
                 ->where('idempotency_key', $idempotencyKey)
-                ->first();
+                ->lockForUpdate()->first();
 
             if ($existingOrder !== null) {
-                if ($existingOrder->request_hash !==$requestHash) {
+                if ($existingOrder->request_hash !== $requestHash) {
                     throw new BusinessException(
                         'Yêu cầu đặt hàng trùng mã giao dịch nhưng khác nội dung.',
                         'IDEMPOTENCY_CONFLICT',
@@ -136,9 +224,20 @@ class DonHangService implements DonHangServiceInterface
 
                 return $existingOrder;
             }
+            if (! $intent || $intent['payload'] !== $payload || ! hash_equals($intent['confirmation'], $confirmation)) {
+                throw new BusinessException('Vui lòng xác nhận lại đơn hàng.', 'INVALID_INTENT', 409);
+            }
+            // A different checkout may have committed while this preview was open.
+            $latest = DonHang::where('user_id', $user->id)->latest('id')->lockForUpdate()->value('id');
+            if ($latest !== $intent['previousOrder']) {
+                throw new BusinessException('Đã có đơn mới. Hãy kiểm tra lịch sử đơn trước khi tiếp tục.', 'STALE_CART', 409);
+            }
+            $quote = $intent['quote'];
+            $this->verifyQuote($user, $quote);
+            $lines = [];
 
             // 2. Khóa Giỏ hàng & các dòng chi tiết giỏ
-            $cart = GioHang::query()->where('user_id',$user->id)->lockForUpdate()->first();
+            $cart = GioHang::query()->where('user_id', $user->id)->lockForUpdate()->first();
             if ($cart === null) {
                 throw new BusinessException('Giỏ hàng của bạn đang trống.', 'EMPTY_CART', 422);
             }
@@ -154,7 +253,8 @@ class DonHangService implements DonHangServiceInterface
             }
 
             // 3. Khóa Sản phẩm theo ID tăng dần để chống deadlock
-            $productIds = $cartLines->pluck('san_pham_id')->map(fn ($id) => (int) $id)->unique()->sort()->values()->all();$products = SanPham::query()
+            $productIds = $cartLines->pluck('san_pham_id')->map(fn ($id) => (int) $id)->unique()->sort()->values()->all();
+            $products = SanPham::query()
                 ->whereIn('id', $productIds)
                 ->orderBy('id')
                 ->lockForUpdate()
@@ -164,11 +264,11 @@ class DonHangService implements DonHangServiceInterface
             $tongTienHang = 0;
             $preparedLines = [];
 
-            foreach ($cartLines as$line) {
-                $pid = (int)$line->san_pham_id;
-                /** @var SanPham|null $product */$product = $products->get($pid);
+            foreach ($cartLines as $line) {
+                $pid = (int) $line->san_pham_id;
+                /** @var SanPham|null $product */ $product = $products->get($pid);
 
-                if ($product === null ||$product->trang_thai !== 'hoat_dong') {
+                if (! $product || $product->trang_thai !== 'hoat_dong' || ! $product->danhMuc()->hoatDong()->lockForUpdate()->first()) {
                     throw new BusinessException(
                         "Sản phẩm #{$pid} đã ngừng kinh doanh, vui lòng cập nhật lại giỏ hàng.",
                         'PRODUCT_UNAVAILABLE',
@@ -176,8 +276,8 @@ class DonHangService implements DonHangServiceInterface
                     );
                 }
 
-                $qty = (int)$line->so_luong;
-                if ((int) $product->so_luong_ton <$qty) {
+                $qty = (int) $line->so_luong;
+                if ((int) $product->so_luong_ton < $qty) {
                     throw new BusinessException(
                         "Sản phẩm \"{$product->ten}\" chỉ còn {$product->so_luong_ton} sản phẩm trong kho.",
                         'INSUFFICIENT_STOCK',
@@ -185,9 +285,10 @@ class DonHangService implements DonHangServiceInterface
                     );
                 }
 
-                $donGia = (int)$product->gia_ban;
+                $donGia = (int) $product->gia_ban;
+                $lines[$line->id] = [$pid, $qty, $donGia, $line->getRawOriginal('updated_at')];
                 $thanhTien = $donGia * $qty;
-                $tongTienHang +=$thanhTien;
+                $tongTienHang += $thanhTien;
 
                 $preparedLines[] = [
                     'product' => $product,
@@ -199,7 +300,8 @@ class DonHangService implements DonHangServiceInterface
 
             // 4. Khóa và tính toán Mã giảm giá (nếu có)
             $lockedCoupons = collect();
-            if ($couponIds !== []) {$lockedCoupons = MaGiamGia::query()
+            if ($couponIds !== []) {
+                $lockedCoupons = MaGiamGia::query()
                     ->whereIn('id', $couponIds)
                     ->orderBy('id')
                     ->lockForUpdate()
@@ -218,59 +320,32 @@ class DonHangService implements DonHangServiceInterface
                     throw new BusinessException('Không được áp dụng 2 mã giảm giá cùng loại.', 'DUPLICATE_COUPON_TYPE', 422);
                 }
 
-                foreach ($lockedCoupons as$coupon) {
-                    $this->gioHangService->validateCouponEligibility($coupon, $user,$tongTienHang);
+                foreach ($lockedCoupons as $coupon) {
+                    $this->gioHangService->validateCouponEligibility($coupon, $user, $tongTienHang, true);
                 }
             }
 
-            $sortedCoupons = $lockedCoupons->sortBy(function (MaGiamGia$c): string {
-                $priority =$c->loai_giam_gia === LoaiGiamGia::PHAN_TRAM ? '0' : '1';
+            [$giamPhanTram,$giamCoDinh,$couponSnapshots] = CouponCalculator::calculate($tongTienHang, $lockedCoupons->all());
+            $tongGiamGia = $giamPhanTram + $giamCoDinh;
+            $phiGiaoHang = max(0, (int) $quote->fee);
+            $tongThanhToan = $tongTienHang - $tongGiamGia + $phiGiaoHang;
 
-                return $priority.'_'.str_pad((string)$c->id, 10, '0', STR_PAD_LEFT);
-            })->values();
-
-            $giamPhanTram = 0;
-            $giamCoDinh = 0;
-            $remaining =$tongTienHang;
-            $couponSnapshots = [];
-
-            foreach ($sortedCoupons as$coupon) {
-                if ($remaining <= 0) {
-                    break;
-                }
-
-                $coSo =$remaining;
-                if ($coupon->loai_giam_gia === LoaiGiamGia::PHAN_TRAM) {$raw = (int) floor(($coSo * (int)$coupon->gia_tri) / 100);
-                    if ($coupon->giam_toi_da !== null) {$raw = min($raw, (int)$coupon->giam_toi_da);
-                    }
-                    $giam = min($coSo, max(0,$raw));
-                    $giamPhanTram +=$giam;
-                } else {
-                    $giam = min($coSo, max(0, (int)$coupon->gia_tri));
-                    $giamCoDinh +=$giam;
-                }
-
-                if ($giam <= 0) {
-                    continue;
-                }
-
-                $remaining -=$giam;
-                $couponSnapshots[] = [
-                    'coupon' => $coupon,
-                    'co_so_tinh_giam' => $coSo,
-                    'so_tien_giam' => $giam,
-                ];
+            ksort($lines);
+            $discounts = [];
+            foreach ($couponSnapshots as $snap) {
+                $discounts[$snap['coupon']->id] = $snap['so_tien_giam'];
             }
-
-            $tongGiamGia = $giamPhanTram +$giamCoDinh;
-            $phiGiaoHang = max(0, (int)$quote->fee);
-            $tongThanhToan =$tongTienHang - $tongGiamGia +$phiGiaoHang;
-
+            if ($lines !== $intent['lines'] || $couponIds !== $intent['couponIds'] || $discounts !== $intent['discounts']
+                || $tongThanhToan !== $intent['total'] || $quote->isExpired(now()->toImmutable())) {
+                throw new BusinessException('Giỏ hàng hoặc báo phí đã thay đổi. Vui lòng xác nhận lại.', 'INTENT_CHANGED', 409);
+            }
             // Tuân thủ chk_dh_don_khong_dong
-            if ($tongThanhToan === 0) {$finalPaymentMethod = PhuongThucThanhToan::KHONG_CAN_THANH_TOAN;
+            if ($tongThanhToan === 0) {
+                $finalPaymentMethod = PhuongThucThanhToan::KHONG_CAN_THANH_TOAN;
                 $finalPaymentStatus = TrangThaiThanhToan::KHONG_CAN_THANH_TOAN;
                 $paymentExpiry = null;
-            } elseif ($paymentMethodInput === PhuongThucThanhToan::MOMO) {$finalPaymentMethod = PhuongThucThanhToan::MOMO;
+            } elseif ($paymentMethodInput === PhuongThucThanhToan::MOMO) {
+                $finalPaymentMethod = PhuongThucThanhToan::MOMO;
                 $finalPaymentStatus = TrangThaiThanhToan::CHUA_THANH_TOAN;
                 $ttlMinutes = (int) config('bookstore.payment.momo_expiry_minutes', 15);
                 $paymentExpiry = now()->addMinutes($ttlMinutes);
@@ -280,75 +355,81 @@ class DonHangService implements DonHangServiceInterface
                 $paymentExpiry = null;
             }
 
-            $order = new DonHang();
-            $order->user_id =$user->id;
-            $order->ma_don_hang =$this->generateOrderCode();
-            $order->idempotency_key =$idempotencyKey;
-            $order->request_hash =$requestHash;
+            $order = new DonHang;
+            $order->user_id = $user->id;
+            $order->ma_don_hang = $this->generateOrderCode();
+            $order->idempotency_key = $idempotencyKey;
+            $order->request_hash = $requestHash;
 
-            $order->ten_nguoi_nhan =$normalizedRequest['ten_nguoi_nhan'];
-            $order->so_dien_thoai_nhan =$normalizedRequest['so_dien_thoai_nhan'];
-            $order->hinh_thuc_nhan_hang =$method;
-            $order->dia_chi_nhan_snapshot = $this->buildAddressSnapshotText($method, $quote,$addressId, $dormId);$order->ten_khu_ky_tuc_xa_snapshot = $quote->dormSnapshot['ten_khu'] ?? $quote->dormSnapshot['ten'] ?? null;
-            $order->vi_do_giao_hang =$quote->addressSnapshot['vi_do'] ?? null;
-            $order->kinh_do_giao_hang =$quote->addressSnapshot['kinh_do'] ?? null;
-            $order->khoang_cach_met =$quote->distanceMet;
-            $order->cau_hinh_giao_hang_snapshot =$quote->configSnapshot;
-            $order->ghi_chu_khach_hang =$normalizedRequest['ghi_chu_khach_hang'] !== ''
+            $order->ten_nguoi_nhan = $normalizedRequest['ten_nguoi_nhan'];
+            $order->so_dien_thoai_nhan = $normalizedRequest['so_dien_thoai_nhan'];
+            $order->hinh_thuc_nhan_hang = $method;
+            $order->dia_chi_nhan_snapshot = $this->buildAddressSnapshotText($method, $quote, $addressId, $dormId);
+            $order->ten_khu_ky_tuc_xa_snapshot = $quote->dormSnapshot['ten_khu'] ?? $quote->dormSnapshot['ten'] ?? null;
+            $order->vi_do_giao_hang = $quote->addressSnapshot['vi_do'] ?? null;
+            $order->kinh_do_giao_hang = $quote->addressSnapshot['kinh_do'] ?? null;
+            $order->khoang_cach_met = $quote->distanceMet;
+            $order->cau_hinh_giao_hang_snapshot = $quote->configSnapshot;
+            $order->ghi_chu_khach_hang = $normalizedRequest['ghi_chu_khach_hang'] !== ''
                 ? $normalizedRequest['ghi_chu_khach_hang']
                 : null;
 
-            $order->tong_tien_hang =$tongTienHang;
-            $order->giam_gia_phan_tram =$giamPhanTram;
-            $order->giam_gia_co_dinh =$giamCoDinh;
-            $order->tong_giam_gia =$tongGiamGia;
-            $order->phi_giao_hang =$phiGiaoHang;
-            $order->tong_thanh_toan =$tongThanhToan;
+            $order->tong_tien_hang = $tongTienHang;
+            $order->giam_gia_phan_tram = $giamPhanTram;
+            $order->giam_gia_co_dinh = $giamCoDinh;
+            $order->tong_giam_gia = $tongGiamGia;
+            $order->phi_giao_hang = $phiGiaoHang;
+            $order->tong_thanh_toan = $tongThanhToan;
 
             $order->trang_thai = TrangThaiDonHang::CHO_XAC_NHAN;
-            $order->phuong_thuc_thanh_toan =$finalPaymentMethod;
-            $order->trang_thai_thanh_toan =$finalPaymentStatus;
-            $order->het_han_thanh_toan_at =$paymentExpiry;
+            $order->phuong_thuc_thanh_toan = $finalPaymentMethod;
+            $order->trang_thai_thanh_toan = $finalPaymentStatus;
+            $order->het_han_thanh_toan_at = $paymentExpiry;
             $order->dia_chi_id = $method === HinhThucNhanHang::GIAO_NGOAI_KY_TUC_XA ? $addressId : null;
             $order->khu_ky_tuc_xa_id = $method === HinhThucNhanHang::GIAO_KY_TUC_XA ? $dormId : null;
             $order->save();
 
             // 5. Tạo chi tiết đơn & trừ tồn kho có log
-            foreach ($preparedLines as$item) {
+            foreach ($preparedLines as $item) {
                 /** @var SanPham $product */
-                $product =$item['product'];
+                $product = $item['product'];
 
-                $chiTiet = new ChiTietDon();
-                $chiTiet->don_hang_id =$order->id;
-                $chiTiet->san_pham_id =$product->id;
-                $chiTiet->ten_san_pham_snapshot =$product->ten;
-                $chiTiet->hinh_anh_snapshot =$product->hinh_anh;
-                $chiTiet->don_gia = $item['don_gia'];$chiTiet->so_luong = $item['so_luong'];$chiTiet->thanh_tien = $item['thanh_tien'];$chiTiet->save();
+                $chiTiet = new ChiTietDon;
+                $chiTiet->don_hang_id = $order->id;
+                $chiTiet->san_pham_id = $product->id;
+                $chiTiet->ten_san_pham_snapshot = $product->ten;
+                $chiTiet->hinh_anh_snapshot = $product->hinh_anh;
+                $chiTiet->don_gia = $item['don_gia'];
+                $chiTiet->so_luong = $item['so_luong'];
+                $chiTiet->thanh_tien = $item['thanh_tien'];
+                $chiTiet->save();
 
                 $this->tonKhoService->truTonBanHang($product,
-                    $chiTiet,$user,
+                    $chiTiet, $user,
                     "sale_dh_{$order->id}_ct_{$chiTiet->id}"
                 );
             }
 
             // 6. Ghi nhận sử dụng mã giảm giá (tuân thủ chk_sdm_du_lieu_trang_thai)
             $now = now();
-            $isMoMoPending =$finalPaymentMethod === PhuongThucThanhToan::MOMO;
+            $isMoMoPending = $finalPaymentMethod === PhuongThucThanhToan::MOMO;
 
-            foreach ($couponSnapshots as$snap) {
+            foreach ($couponSnapshots as $snap) {
                 /** @var MaGiamGia $coupon */
-                $coupon =$snap['coupon'];
+                $coupon = $snap['coupon'];
 
-                $dhMg = new DonHangMaGiamGia();
-                $dhMg->don_hang_id =$order->id;
-                $dhMg->ma_giam_gia_id =$coupon->id;
-                $dhMg->ma_snapshot =$coupon->ma;
-                $dhMg->ten_snapshot =$coupon->ten;
-                $dhMg->loai_giam_gia =$coupon->loai_giam_gia;
-                $dhMg->gia_tri_snapshot = (int)$coupon->gia_tri;
-                $dhMg->don_toi_thieu_snapshot = (int)$coupon->gia_tri_don_toi_thieu;
+                $dhMg = new DonHangMaGiamGia;
+                $dhMg->don_hang_id = $order->id;
+                $dhMg->ma_giam_gia_id = $coupon->id;
+                $dhMg->ma_snapshot = $coupon->ma;
+                $dhMg->ten_snapshot = $coupon->ten;
+                $dhMg->loai_giam_gia = $coupon->loai_giam_gia;
+                $dhMg->gia_tri_snapshot = (int) $coupon->gia_tri;
+                $dhMg->don_toi_thieu_snapshot = (int) $coupon->gia_tri_don_toi_thieu;
                 $dhMg->giam_toi_da_snapshot = $coupon->giam_toi_da !== null ? (int) $coupon->giam_toi_da : null;
-                $dhMg->co_so_tinh_giam = $snap['co_so_tinh_giam'];$dhMg->so_tien_giam = $snap['so_tien_giam'];$dhMg->save();
+                $dhMg->co_so_tinh_giam = $snap['co_so_tinh_giam'];
+                $dhMg->so_tien_giam = $snap['so_tien_giam'];
+                $dhMg->save();
 
                 $suDung = SuDungMa::query()
                     ->where('ma_giam_gia_id', $coupon->id)
@@ -356,43 +437,43 @@ class DonHangService implements DonHangServiceInterface
                     ->lockForUpdate()
                     ->first();
 
-                if ($suDung === null) {$suDung = new SuDungMa();
-                    $suDung->ma_giam_gia_id =$coupon->id;
-                    $suDung->user_id =$user->id;
+                if ($suDung === null) {
+                    $suDung = new SuDungMa;
+                    $suDung->ma_giam_gia_id = $coupon->id;
+                    $suDung->user_id = $user->id;
                 }
 
-                $suDung->don_hang_id =$order->id;
-                $suDung->giu_cho_at =$now;
-                if ($isMoMoPending) {$suDung->trang_thai = TrangThaiSuDungMa::GIU_CHO;
+                $suDung->don_hang_id = $order->id;
+                $suDung->giu_cho_at = $now;
+                if ($isMoMoPending) {
+                    $suDung->trang_thai = TrangThaiSuDungMa::GIU_CHO;
                     $suDung->su_dung_at = null;
                     $suDung->giai_phong_at = null;
                 } else {
                     $suDung->trang_thai = TrangThaiSuDungMa::DA_SU_DUNG;
-                    $suDung->su_dung_at =$now;
+                    $suDung->su_dung_at = $now;
                     $suDung->giai_phong_at = null;
                 }
                 $suDung->save();
             }
 
             // 7. Ghi lịch sử trạng thái khởi tạo đơn
-            $history = new LichSuTrangThaiDon();
-            $history->don_hang_id =$order->id;
+            $history = new LichSuTrangThaiDon;
+            $history->don_hang_id = $order->id;
             $history->trang_thai_cu = null;
             $history->trang_thai_moi = TrangThaiDonHang::CHO_XAC_NHAN->value;
-            $history->nguoi_thuc_hien_id =$user->id;
-            $history->nguon_thuc_hien = 'customer';$history->ly_do = 'Khách hàng đặt đơn hàng mới';
+            $history->nguoi_thuc_hien_id = $user->id;
+            $history->nguon_thuc_hien = 'customer';
+            $history->ly_do = 'Khách hàng đặt đơn hàng mới';
             $history->ma_su_kien = "create_dh_{$order->id}";
             $history->save();
-
-            // 8. Làm trống giỏ hàng
-            ChiTietGioHang::query()->where('gio_hang_id', $cart->id)->delete();
 
             return $order;
         });
 
-        $session->forget(GioHangService::SESSION_COUPONS_KEY);
+        $this->cleanupCart($order, $confirmation, $session, $couponIds);
 
-        return $order->fresh(['chiTiets', 'donHangMaGiamGias']) ?? $order;
+        return $order;
     }
 
     /**
@@ -409,21 +490,13 @@ class DonHangService implements DonHangServiceInterface
             throw new BusinessException('Vui lòng nhập lý do hủy đơn hàng.', 'VALIDATION_ERROR', 422);
         }
 
-        if (! in_array($order->trang_thai, [TrangThaiDonHang::CHO_XAC_NHAN, TrangThaiDonHang::DANG_CHUAN_BI], true)) {
-            throw new BusinessException(
-                'Đơn hàng đã chuyển sang giai đoạn giao nhận nên không thể tự hủy.',
-                'INVALID_STATUS_TRANSITION',
-                409
-            );
-        }
-
         return $this->thucHienChuyenTrangThai(
             $order,
             TrangThaiDonHang::DA_HUY,
             $customer,
             'customer',
             $cleanReason,
-            "customer_cancel_{$order->id}_".Str::uuid()
+            "customer_cancel_{$order->id}"
         );
     }
 
@@ -437,7 +510,7 @@ class DonHangService implements DonHangServiceInterface
         ?string $reason,
         string $eventKey
     ): DonHang {
-        if ($actor->vai_tro !== VaiTro::ADMIN) {
+        if (! $actor->dangHoatDong() || ! $actor->laAdmin()) {
             throw new BusinessException('Chỉ quản trị viên mới có quyền chuyển trạng thái đơn hàng.', 'FORBIDDEN', 403);
         }
 
@@ -456,15 +529,16 @@ class DonHangService implements DonHangServiceInterface
      */
     public function xacNhanTraHang(DonHang $order, User $actor): DonHang
     {
-        if ($actor->vai_tro !== VaiTro::ADMIN) {
-            throw new BusinessException('Chỉ quản trị viên mới có quyền xác nhận trả hàng.', 'FORBIDDEN', 403);
-        }
 
         return DB::transaction(function () use ($order, $actor): DonHang {
+            $actor = User::lockForUpdate()->findOrFail($actor->id);
+            if (! $actor->dangHoatDong() || ! $actor->laAdmin()) {
+                throw new BusinessException('Chỉ quản trị viên mới có quyền xác nhận trả hàng.', 'FORBIDDEN', 403);
+            }
             /** @var DonHang $locked */
             $locked = DonHang::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
 
-            if ($locked->trang_thai !== TrangThaiDonHang::DA_HUY) {
+            if (! $locked->bat_dau_giao_at || $locked->trang_thai !== TrangThaiDonHang::DA_HUY) {
                 throw new BusinessException('Chỉ xác nhận trả hàng cho đơn hàng đã hủy.', 'INVALID_ORDER_STATE', 409);
             }
 
@@ -490,6 +564,10 @@ class DonHangService implements DonHangServiceInterface
      */
     public function timChiTietDonDaHoanTat(User $user, SanPham $product): ?ChiTietDon
     {
+        if (! $user->laCustomer() || ! $user->dangHoatDong()) {
+            return null;
+        }
+
         return ChiTietDon::query()
             ->where('san_pham_id', $product->id)
             ->whereHas('donHang', function ($query) use ($user): void {
@@ -521,32 +599,25 @@ class DonHangService implements DonHangServiceInterface
                 );
             }
 
-            if (
-                $locked->giao_dich_duoc_chap_nhan_id !== null
-                || $locked->trang_thai_thanh_toan === TrangThaiThanhToan::DA_THANH_TOAN
-                || $result->status === TrangThaiGiaoDich::THANH_CONG
-            ) {
-                return new ExpiryResult(
-                    $locked->id,
-                    $locked->trang_thai,
-                    false,
-                    true,
-                    false,
-                    'Đơn hàng đã có thanh toán thành công, chuyển đối soát.'
-                );
+            $expiry = $locked->het_han_thanh_toan_at;
+            $attempts = $locked->giaoDichThanhToans()->orderBy('id')->lockForUpdate()->get();
+            $tx = $attempts->find($result->transactionId);
+            if (! $expiry || now()->lt($expiry) || $locked->phuong_thuc_thanh_toan !== PhuongThucThanhToan::MOMO
+                || $locked->trang_thai !== TrangThaiDonHang::CHO_XAC_NHAN || $locked->tong_thanh_toan <= 0
+                || $locked->giao_dich_duoc_chap_nhan_id
+                || ! in_array($locked->trang_thai_thanh_toan, [TrangThaiThanhToan::CHUA_THANH_TOAN, TrangThaiThanhToan::DANG_XU_LY, TrangThaiThanhToan::THAT_BAI], true)
+                || ! $tx || $tx->ma_yeu_cau !== $result->requestId || $tx->ma_don_cong_thanh_toan !== $result->gatewayOrderId
+                || $tx->ma_giao_dich_doi_tac !== $result->gatewayTransactionId || $result->status !== $tx->trang_thai
+                || $result->requestedAmount !== $locked->tong_thanh_toan || $result->receivedAmount !== 0
+                || $result->verificationSource !== 'doi_soat' || ! $tx->xac_minh_luc?->equalTo($result->verifiedAt)
+                || ! $attempts->every(fn ($a) => $a->phuong_thuc === PhuongThucThanhToan::MOMO
+                    && $a->trang_thai === TrangThaiGiaoDich::THAT_BAI && ! $a->thanh_cong_luc
+                    && $a->so_tien_thuc_thu === 0 && $a->so_tien_yeu_cau === $locked->tong_thanh_toan
+                    && $a->nguon_xac_minh === 'doi_soat' && $a->so_lan_doi_soat > 0
+                    && $a->xac_minh_luc?->betweenIncluded($expiry, now()) && $a->doi_soat_lan_cuoi_luc
+                    && $a->xac_minh_luc->equalTo($a->doi_soat_lan_cuoi_luc))) {
+                return new ExpiryResult($locked->id, $locked->trang_thai, false, true, false, 'Cần đối soát giao dịch.');
             }
-
-            if (! in_array($result->status, [TrangThaiGiaoDich::HET_HAN, TrangThaiGiaoDich::THAT_BAI], true)) {
-                return new ExpiryResult(
-                    $locked->id,
-                    $locked->trang_thai,
-                    false,
-                    true,
-                    false,
-                    'Trạng thái giao dịch trên cổng thanh toán chưa xác định, chuyển đối soát.'
-                );
-            }
-
             $now = now();
             $oldStatus = $locked->trang_thai;
             $reason = 'Tự động hủy do quá thời hạn thanh toán MoMo';
@@ -560,7 +631,7 @@ class DonHangService implements DonHangServiceInterface
             $locked->hoan_ton_at ??= $now;
             $locked->save();
 
-            $history = new LichSuTrangThaiDon();
+            $history = new LichSuTrangThaiDon;
             $history->don_hang_id = $locked->id;
             $history->trang_thai_cu = $oldStatus->value;
             $history->trang_thai_moi = TrangThaiDonHang::DA_HUY->value;
@@ -581,27 +652,51 @@ class DonHangService implements DonHangServiceInterface
         });
     }
 
+    public function completeCod(DonHang $order, User $actor, ?string $reason, string $key): DonHang
+    {
+        return $this->thucHienChuyenTrangThai($order, TrangThaiDonHang::HOAN_TAT, $actor, 'admin', $reason, $key, true);
+    }
+
     private function thucHienChuyenTrangThai(
         DonHang $order,
         TrangThaiDonHang $new,
         User $actor,
         string $source,
         ?string $reason,
-        string $eventKey
+        string $eventKey, bool $cod = false
     ): DonHang {
-        return DB::transaction(function () use ($order, $new, $actor, $source, $reason, $eventKey): DonHang {
-            $alreadyProcessed = LichSuTrangThaiDon::query()
-                ->where('ma_su_kien', $eventKey)
-                ->exists();
+        return DB::transaction(function () use ($order, $new, $actor, $source, $reason, $eventKey, $cod): DonHang {
+            $actor = User::lockForUpdate()->findOrFail($actor->id);
+            $locked = DonHang::lockForUpdate()->findOrFail($order->id);
+            $customer = $source === 'customer';
+            if (! $actor->dangHoatDong() || ($customer ? (! $actor->laCustomer() || $locked->user_id != $actor->id) : ! $actor->laAdmin())) {
+                throw new BusinessException('Không có quyền xử lý đơn.', 'FORBIDDEN', 403);
+            }
+            $event = LichSuTrangThaiDon::where('ma_su_kien', $eventKey)->lockForUpdate()->first();
+            if ($new === TrangThaiDonHang::HOAN_TAT && $cod !== ($locked->phuong_thuc_thanh_toan === PhuongThucThanhToan::COD)) {
+                throw new BusinessException('Xác nhận thu tiền không phù hợp phương thức thanh toán.', 'COD_CONFIRMATION_REQUIRED', 409);
+            }
+            if ($event) {
+                if ($event->don_hang_id != $locked->id || $event->nguoi_thuc_hien_id != $actor->id || $event->trang_thai_moi !== $new || $event->ly_do !== $reason) {
+                    throw new BusinessException('Sự kiện khác nội dung.', 'IDEMPOTENCY_CONFLICT', 409);
+                }
 
-            /** @var DonHang $locked */
-            $locked = DonHang::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
-
-            if ($alreadyProcessed) {
                 return $locked;
             }
-
             $old = $locked->trang_thai;
+            $pickup = $locked->hinh_thuc_nhan_hang === HinhThucNhanHang::NHAN_TAI_CUA_HANG;
+            if (blank($eventKey) || ($customer && $old !== TrangThaiDonHang::CHO_XAC_NHAN)
+                || ($new === TrangThaiDonHang::DA_HUY && blank($reason))
+                || ($new === TrangThaiDonHang::SAN_SANG && ! $pickup)
+                || ($new === TrangThaiDonHang::DANG_GIAO && $pickup)
+                || ($new === TrangThaiDonHang::HOAN_TAT && ($pickup !== ($old === TrangThaiDonHang::SAN_SANG)))) {
+                throw new BusinessException('Kiểm tra trạng thái, hình thức nhận và lý do hủy.', 'INVALID_STATUS_TRANSITION', 409);
+            }
+            if ($new !== TrangThaiDonHang::DA_HUY && $locked->phuong_thuc_thanh_toan === PhuongThucThanhToan::MOMO
+                && ($locked->trang_thai_thanh_toan !== TrangThaiThanhToan::DA_THANH_TOAN ||
+                ! $locked->giaoDichThanhToans()->whereKey($locked->giao_dich_duoc_chap_nhan_id)->where('phuong_thuc', 'momo')->where('trang_thai', 'thanh_cong')->where('so_tien_thuc_thu', $locked->tong_thanh_toan)->whereNotNull('xac_minh_luc')->lockForUpdate()->first())) {
+                throw new BusinessException('Chưa xác minh thanh toán MoMo.', 'PAYMENT_NOT_COMPLETED', 409);
+            }
             $allowed = self::ALLOWED_TRANSITIONS[$old->value] ?? [];
 
             if (! in_array($new->value, $allowed, true)) {
@@ -620,18 +715,28 @@ class DonHangService implements DonHangServiceInterface
             } elseif ($new === TrangThaiDonHang::DANG_GIAO) {
                 $locked->bat_dau_giao_at ??= $now;
             } elseif ($new === TrangThaiDonHang::HOAN_TAT) {
-                $this->handleOrderCompleted($locked, $now);
+                if ($locked->phuong_thuc_thanh_toan === PhuongThucThanhToan::COD) {
+                    if (! $cod || $locked->giao_dich_duoc_chap_nhan_id || $locked->trang_thai_thanh_toan !== TrangThaiThanhToan::CHUA_THANH_TOAN) {
+                        throw new BusinessException('Cần xác nhận đã thu đủ tiền COD.', 'COD_CONFIRMATION_REQUIRED', 409);
+                    }
+                    $receipt = GiaoDichThanhToan::forceCreate([
+                        'don_hang_id' => $locked->id, 'phuong_thuc' => 'cod', 'ma_giao_dich' => 'COD-'.$locked->id,
+                        'ma_yeu_cau' => 'COD-'.$locked->id, 'so_tien_yeu_cau' => $locked->tong_thanh_toan,
+                        'so_tien_thuc_thu' => $locked->tong_thanh_toan, 'trang_thai' => 'thanh_cong',
+                        'thanh_cong_luc' => $now, 'xac_minh_luc' => $now, 'nguon_xac_minh' => 'admin', 'nguoi_xac_nhan_id' => $actor->id,
+                    ]);
+                    $locked->giao_dich_duoc_chap_nhan_id = $receipt->id;
+                    $locked->trang_thai_thanh_toan = TrangThaiThanhToan::DA_THANH_TOAN;
+                    $locked->da_thanh_toan_at = $now;
+                }
+                $locked->hoan_tat_at = $now;
             } elseif ($new === TrangThaiDonHang::DA_HUY) {
-                $cancelReason = ($reason !== null && trim($reason) !== '')
-                    ? trim($reason)
-                    : 'Hủy đơn hàng';
-
-                $this->handleOrderCancelled($locked, $actor, $now, $cancelReason);
+                $this->handleOrderCancelled($locked, $actor, $now, trim($reason));
             }
 
             $locked->save();
 
-            $history = new LichSuTrangThaiDon();
+            $history = new LichSuTrangThaiDon;
             $history->don_hang_id = $locked->id;
             $history->trang_thai_cu = $old->value;
             $history->trang_thai_moi = $new->value;
@@ -640,30 +745,15 @@ class DonHangService implements DonHangServiceInterface
             $history->ly_do = $reason;
             $history->ma_su_kien = $eventKey;
             $history->save();
+            if ($new === TrangThaiDonHang::DA_HUY && $locked->trang_thai_thanh_toan === TrangThaiThanhToan::DA_THANH_TOAN) {
+                $tx = $locked->giaoDichThanhToans()->whereKey($locked->giao_dich_duoc_chap_nhan_id)->lockForUpdate()->firstOrFail();
+                app(HoanTienServiceInterface::class)->taoYeuCau($tx, new RefundReason('huy_don', $reason),
+                    $locked->tong_thanh_toan, 'cancel:'.$tx->id.':'.$history->id, $customer ? null : $actor);
+                $locked->refresh();
+            }
 
             return $locked;
         });
-    }
-
-    private function handleOrderCompleted(DonHang $locked, CarbonInterface $now): void
-    {
-        if (
-            $locked->phuong_thuc_thanh_toan === PhuongThucThanhToan::MOMO
-            && $locked->trang_thai_thanh_toan !== TrangThaiThanhToan::DA_THANH_TOAN
-        ) {
-            throw new BusinessException(
-                'Đơn thanh toán MoMo chưa hoàn tất thanh toán nên chưa thể chốt hoàn tất.',
-                'PAYMENT_NOT_COMPLETED',
-                409
-            );
-        }
-
-        $locked->hoan_tat_at ??= $now;
-
-        if ($locked->trang_thai_thanh_toan === TrangThaiThanhToan::CHUA_THANH_TOAN) {
-            $locked->trang_thai_thanh_toan = TrangThaiThanhToan::DA_THANH_TOAN;
-            $locked->da_thanh_toan_at ??= $now;
-        }
     }
 
     private function handleOrderCancelled(
@@ -675,38 +765,18 @@ class DonHangService implements DonHangServiceInterface
         $locked->huy_at ??= $now;
         $locked->ly_do_huy = $cancelReason;
 
-        // Giải phóng mã giảm giá đã sử dụng/giữ chỗ
-        $this->giaiPhongMaGiamGia($locked, $now);
-
-        // Nếu đơn chưa bắt đầu giao (bat_dau_giao_at === null) -> hoàn tồn kho ngay 1 lần
+        // Sau xuất giao chỉ hoàn tồn và hoàn lượt khi Admin nhận lại hàng.
         if ($locked->bat_dau_giao_at === null && $locked->hoan_ton_at === null) {
-            $this->hoanTonChoChiTietDon($locked, $actor, "Hoàn tồn kho do hủy đơn #{$locked->ma_don_hang}");
+            $this->hoanTonVaGiaiPhongMaChoDon($locked, $actor, "Hủy đơn #{$locked->ma_don_hang}");
             $locked->hoan_ton_at = $now;
         }
 
-        // Nếu đơn đã thanh toán MoMo thành công -> tạo yêu cầu hoàn tiền (IC04)
-        if ($locked->trang_thai_thanh_toan === TrangThaiThanhToan::DA_THANH_TOAN) {
-            $locked->trang_thai_thanh_toan = TrangThaiThanhToan::CHO_HOAN_TIEN;
-
-            if ($locked->giao_dich_duoc_chap_nhan_id !== null && app()->bound(HoanTienServiceInterface::class)) {
-                $tx = GiaoDichThanhToan::query()->find($locked->giao_dich_duoc_chap_nhan_id);
-                if ($tx !== null) {
-                    app(HoanTienServiceInterface::class)->taoYeuCau(
-                        $tx,
-                        new RefundReason('huy_don', $cancelReason),
-                        (int) $locked->tong_thanh_toan,
-                        "refund_cancel_dh_{$locked->id}",
-                        $actor
-                    );
-                }
-            }
-        }
     }
 
     private function hoanTonVaGiaiPhongMaChoDon(DonHang $locked, ?User $actor, string $reason): void
     {
-        $this->giaiPhongMaGiamGia($locked, now());
         $this->hoanTonChoChiTietDon($locked, $actor, $reason);
+        $this->giaiPhongMaGiamGia($locked, now());
     }
 
     private function hoanTonChoChiTietDon(DonHang $locked, ?User $actor, string $reason): void
@@ -728,7 +798,7 @@ class DonHangService implements DonHangServiceInterface
             /** @var SanPham|null $product */
             $product = $products->get((int) $detail->san_pham_id);
             if ($product === null) {
-                continue;
+                throw new BusinessException('Thiếu sản phẩm cần hoàn tồn.', 'MISSING_PRODUCT', 409);
             }
 
             $this->tonKhoService->hoanTonDonHang(
@@ -758,96 +828,6 @@ class DonHangService implements DonHangServiceInterface
             $usage->giai_phong_at = $now;
             $usage->save();
         }
-    }
-
-    private function resolveDeliveryQuote(
-        User $user,
-        HinhThucNhanHang $method,
-        ?int $addressId,
-        ?int $dormId
-    ): DeliveryQuote {
-        if (app()->bound(GiaoHangServiceInterface::class)) {
-            $quote = app(GiaoHangServiceInterface::class)->tinhPhi($user, $method, $addressId, $dormId);
-            if ($quote->isExpired(new DateTimeImmutable('now'))) {
-                throw new BusinessException(
-                    'Báo giá phí giao hàng đã hết hạn, vui lòng tải lại trang đặt hàng.',
-                    'DELIVERY_QUOTE_EXPIRED',
-                    409
-                );
-            }
-
-            return $quote;
-        }
-
-        // Fallback an toàn trước khi nhánh của Trâm (IC02) được merge
-        $config = CauHinhGiaoHang::query()->find(1) ?? CauHinhGiaoHang::query()->latest('id')->first();
-        $configSnapshot = $config ? $config->toArray() : null;
-
-        if ($method === HinhThucNhanHang::NHAN_TAI_CUA_HANG) {
-            return new DeliveryQuote(
-                $method,
-                0,
-                0,
-                null,
-                null,
-                $config?->phien_ban,
-                $configSnapshot,
-                new DateTimeImmutable('+15 minutes')
-            );
-        }
-
-        if ($method === HinhThucNhanHang::GIAO_KY_TUC_XA) {
-            if ($dormId === null) {
-                throw new BusinessException('Vui lòng chọn khu ký túc xá nhận hàng.', 'VALIDATION_ERROR', 422);
-            }
-
-            $dorm = KhuKyTucXa::query()->where('id', $dormId)->where('trang_thai', 1)->first();
-            if ($dorm === null) {
-                throw new BusinessException('Khu ký túc xá không tồn tại hoặc tạm ngưng phục vụ.', 'VALIDATION_ERROR', 422);
-            }
-
-            return new DeliveryQuote(
-                $method,
-                (int) $dorm->phi_giao_hang,
-                null,
-                null,
-                [
-                    'id' => $dorm->id,
-                    'ma_khu' => $dorm->ma_khu,
-                    'ten' => $dorm->ten_khu,
-                    'ten_khu' => $dorm->ten_khu,
-                    'dia_chi' => $dorm->dia_chi,
-                    'phi_giao_hang' => (int) $dorm->phi_giao_hang,
-                ],
-                $config?->phien_ban,
-                $configSnapshot,
-                new DateTimeImmutable('+15 minutes')
-            );
-        }
-
-        if ($addressId === null) {
-            throw new BusinessException('Vui lòng chọn địa chỉ giao hàng.', 'VALIDATION_ERROR', 422);
-        }
-
-        $address = DiaChi::query()->where('id', $addressId)->where('user_id', $user->id)->first();
-        if ($address === null) {
-            throw new BusinessException('Địa chỉ giao hàng không thuộc tài khoản của bạn.', 'FORBIDDEN', 403);
-        }
-
-        $baseFee = (int) ($config->phi_co_ban ?? 5000);
-        $minFee = (int) ($config->phi_toi_thieu ?? 10000);
-        $fee = max($minFee, $baseFee);
-
-        return new DeliveryQuote(
-            $method,
-            $fee,
-            null,
-            $address->toArray(),
-            null,
-            $config?->phien_ban,
-            $configSnapshot,
-            new DateTimeImmutable('+15 minutes')
-        );
     }
 
     private function buildAddressSnapshotText(

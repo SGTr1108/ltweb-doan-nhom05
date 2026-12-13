@@ -1,3 +1,4 @@
+import { initCart } from './cart';
 import { initReviews, initDelivery } from './customer';
 import './bootstrap';
 import { initCatalogSearch } from './catalog-search';
@@ -108,3 +109,5 @@ if (window.fetch && window.AbortController) {
     document.querySelectorAll('form[data-review-form]').forEach(form => initReviews(form, fetchJson));
     document.querySelectorAll('form[data-quote-url]').forEach(form => initDelivery(form, fetchJson));
 }
+
+initCart(fetchJson);
