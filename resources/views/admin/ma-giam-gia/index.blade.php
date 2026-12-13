@@ -69,7 +69,7 @@
                                         </button>
                                     </form>
                                     <a href="{{ route('admin.ma-giam-gia.edit', $mgg) }}" class="btn btn-sm btn-outline-primary">Sửa</a>
-                                    <form action="{{ route('admin.ma-giam-gia.destroy', $mgg) }}" method="post" class="d-inline" onsubmit="return confirm('Xóa mã giảm giá này?')">
+                                    <form action="{{ route('admin.ma-giam-gia.destroy', $mgg) }}" method="post" class="d-inline" data-confirm-delete="Xóa mã giảm giá này?">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>

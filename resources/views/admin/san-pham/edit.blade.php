@@ -49,7 +49,7 @@
             <div class="card shadow-sm">
                 <div class="card-header bg-white fw-semibold">Lịch sử biến động gần đây</div>
                 <ul class="list-group list-group-flush small">
-                    @forelse ($sanPham->bienDongTonKhos()->latest('id')->limit(5)->get() as $log)
+                    @forelse ($sanPham->bienDongTonKhos as $log)
                         <li class="list-group-item d-flex justify-content-between">
                             <div>
                                 <div class="fw-medium">{{ $log->ly_do }}</div>

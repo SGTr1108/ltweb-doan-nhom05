@@ -20,13 +20,13 @@ class ThongKeService
      */
     public function resolveDateRange(?string $tuNgay, ?string $denNgay): array
     {
-        $startVn = $tuNgay
-            ? Carbon::parse($tuNgay, self::TZ)->startOfDay()
-            : Carbon::now(self::TZ)->subDays(29)->startOfDay();
-
         $endVn = $denNgay
             ? Carbon::parse($denNgay, self::TZ)->endOfDay()
             : Carbon::now(self::TZ)->endOfDay();
+
+        $startVn = $tuNgay
+            ? Carbon::parse($tuNgay, self::TZ)->startOfDay()
+            : $endVn->copy()->subDays(29)->startOfDay();
 
         return [
             'from' => $startVn->toDateString(),
@@ -65,22 +65,30 @@ class ThongKeService
      */
     public function dailyRevenueSeries(Carbon $startUtc, Carbon $endUtc): Collection
     {
-        $orders = DonHang::query()
-            ->tinhDoanhThu()
-            ->whereBetween('hoan_tat_at', [$startUtc, $endUtc])
-            ->get(['id', 'hoan_tat_at', 'tong_thanh_toan']);
+        // hoan_tat_at is UTC DATETIME. Modern Vietnamese business dates use UTC+07.
+        $orders = DonHang::query()->tinhDoanhThu()->whereBetween('hoan_tat_at', [$startUtc, $endUtc]);
+        $day = $orders->getConnection()->getDriverName() === 'sqlite'
+            ? "date(hoan_tat_at, '+7 hours')"
+            : 'DATE(DATE_ADD(hoan_tat_at, INTERVAL 7 HOUR))';
 
-        return $orders
-            ->groupBy(fn (DonHang $order) => $order->hoan_tat_at
-                ? $order->hoan_tat_at->copy()->timezone(self::TZ)->format('Y-m-d')
-                : 'N/A')
-            ->sortKeys()
-            ->map(fn (Collection $group, string $date) => [
-                'ngay' => $date,
-                'so_don' => $group->count(),
-                'doanh_thu' => (int) $group->sum('tong_thanh_toan'),
-            ])
-            ->values();
+        return $orders->toBase()
+            ->selectRaw("$day AS ngay, COUNT(*) AS so_don, SUM(tong_thanh_toan) AS doanh_thu")
+            ->groupByRaw($day)->orderBy('ngay')->get()
+            ->map(fn ($row) => [
+                'ngay' => $row->ngay,
+                'so_don' => (int) $row->so_don,
+                'doanh_thu' => (int) $row->doanh_thu,
+            ]);
+    }
+
+    public function monthlyRevenueSeries(Collection $daily): Collection
+    {
+        return $daily->groupBy(fn (array $row) => substr($row['ngay'], 0, 7))
+            ->map(fn (Collection $days, string $month) => [
+                'thang' => $month,
+                'so_don' => $days->sum('so_don'),
+                'doanh_thu' => $days->sum('doanh_thu'),
+            ])->values();
     }
 
     /**

@@ -9,11 +9,13 @@ use App\Enums\LoaiGiamGia;
 use App\Models\CauHinhGiaoHang;
 use App\Models\DanhMuc;
 use App\Models\HocPhan;
+use App\Models\KhuKyTucXa;
 use App\Models\MaGiamGia;
 use App\Models\SanPham;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -40,6 +42,12 @@ class AdminCatalogAndPromoTest extends TestCase
             'email_verified_at' => now(),
         ])->save();
         $this->admin = $user;
+    }
+
+    private function checkDelete(string $resource, int $id): void
+    {
+        $page = $this->get('/admin/'.$resource)->assertOk()->assertDontSee('onsubmit=', false);
+        $this->assertMatchesRegularExpression('~<form action="'.preg_quote(route("admin.$resource.destroy", $id), '~').'"[^>]*data-confirm-delete="[^"]+">(?:(?!</form>).)*name="_token"(?:(?!</form>).)*name="_method" value="DELETE"~s', $page->getContent());
     }
 
     public function test_danh_muc_crud_and_delete_protection(): void
@@ -117,6 +125,13 @@ class AdminCatalogAndPromoTest extends TestCase
         ])->assertSessionHas('success');
 
         $this->assertSame(15, $sp->fresh()->so_luong_ton);
+        DB::enableQueryLog();
+        $this->get(route('admin.san-pham.edit', $sp))->assertOk()->assertSee('<option value="'.$hp->id.'" selected>', false)->assertSee('INT3306');
+        $queries = collect(DB::getQueryLog())->pluck('query');
+        $this->assertCount(1, $queries->filter(fn ($sql) => str_contains($sql, 'from "bien_dong_ton_kho"')));
+        $this->checkDelete('san-pham', $sp->id);
+        $this->checkDelete('hoc-phan', $hp->id);
+        $this->checkDelete('danh-muc', $dm->id);
     }
 
     public function test_ma_giam_gia_and_delivery_settings_validation(): void
@@ -172,5 +187,7 @@ class AdminCatalogAndPromoTest extends TestCase
         ])->assertRedirect(route('admin.cau-hinh-giao-hang.index'));
 
         $this->assertTrue(CauHinhGiaoHang::hienTai()->bat_giao_hang_ngoai);
+        $this->checkDelete('ma-giam-gia', $mgg->id);
+        $this->checkDelete('khu-ky-tuc-xa', KhuKyTucXa::where('ma_khu', 'KTX-A')->firstOrFail()->id);
     }
 }

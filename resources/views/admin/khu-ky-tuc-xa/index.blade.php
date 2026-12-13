@@ -48,7 +48,7 @@
                                 <td><x-status-badge :status="$khu->trang_thai ? 'hoat_dong' : 'vo_hieu_hoa'" /></td>
                                 <td class="text-end">
                                     <a href="{{ route('admin.khu-ky-tuc-xa.edit', $khu) }}" class="btn btn-sm btn-outline-primary">Sửa</a>
-                                    <form action="{{ route('admin.khu-ky-tuc-xa.destroy', $khu) }}" method="post" class="d-inline" onsubmit="return confirm('Xóa khu KTX này?')">
+                                    <form action="{{ route('admin.khu-ky-tuc-xa.destroy', $khu) }}" method="post" class="d-inline" data-confirm-delete="Xóa khu KTX này?">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>

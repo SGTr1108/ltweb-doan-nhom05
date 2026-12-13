@@ -1,3 +1,4 @@
+import { initRevenueCharts, initDeleteForms } from './admin.js';
 import { initCart } from './cart';
 import { initReviews, initDelivery } from './customer';
 import './bootstrap';
@@ -111,3 +112,10 @@ if (window.fetch && window.AbortController) {
 }
 
 initCart(fetchJson);
+initDeleteForms(document, window);
+
+if (document.querySelector('canvas[data-revenue]')) {
+    import('chart.js/auto')
+        .then(({ default: Chart }) => initRevenueCharts(document, Chart))
+        .catch(() => console.warn('Không tải được biểu đồ. Xem bảng doanh thu bên dưới.'));
+}

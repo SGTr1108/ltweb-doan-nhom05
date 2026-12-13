@@ -84,7 +84,7 @@
                                 <td><x-status-badge :status="$sp->trang_thai" /></td>
                                 <td class="text-end">
                                     <a href="{{ route('admin.san-pham.edit', $sp) }}" class="btn btn-sm btn-outline-primary">Sửa / Tồn kho</a>
-                                    <form action="{{ route('admin.san-pham.destroy', $sp) }}" method="post" class="d-inline" onsubmit="return confirm('Xóa sản phẩm này?')">
+                                    <form action="{{ route('admin.san-pham.destroy', $sp) }}" method="post" class="d-inline" data-confirm-delete="Xóa sản phẩm này?">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>

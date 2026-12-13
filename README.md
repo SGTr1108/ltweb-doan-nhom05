@@ -20,7 +20,7 @@
 | Phiên bản Laravel đã kiểm tra | 12.74.0 |
 | Cơ sở dữ liệu nghiệp vụ | MariaDB |
 | Phiên bản tài liệu thiết kế | V2 |
-| Trạng thái | Chờ tích hợp nhóm |
+| Trạng thái | Đã tích hợp cục bộ trên `integration/ltw01-v2`. GI05B được bàn giao cho GI05C để review và kiểm thử lại. Giữ push |
 
 ## 2. Giới thiệu và mục tiêu
 
@@ -197,7 +197,7 @@ Thông tin giao hàng được lưu tại thời điểm đặt hàng.
 | Quản lý thư viện | Composer, npm |
 | Quản lý mã nguồn | Git, GitHub |
 
-Bootstrap và Vite đã build. Dashboard, định tuyến và Sandbox thật chờ xác minh khi tích hợp.
+Admin đã có giao dịch, đổi mật khẩu và báo cáo ngày/tháng. Xem [bàn giao GI05B](docs/testing/07-system-corrective.md) về các giới hạn đã biết. GI05C cần chạy lại regression trên bản được review. Nghiệm thu trình duyệt, MariaDB, định tuyến, email và MoMo Sandbox chờ GI06.
 
 ## 7. Kiến trúc hệ thống
 

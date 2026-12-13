@@ -57,7 +57,7 @@
             <div class="card shadow-sm">
                 <div class="card-header bg-white fw-semibold">Lịch sử trạng thái</div>
                 <ul class="list-group list-group-flush small">
-                    @forelse ($donHang->lichSuTrangThais()->latest('id')->get() as $ls)
+                    @forelse ($donHang->lichSuTrangThais as $ls)
                         <li class="list-group-item d-flex justify-content-between align-items-center">
                             <div>
                                 <span class="fw-semibold">{{ $ls->trang_thai_cu ?? 'Mới' }} → {{ $ls->trang_thai_moi }}</span>

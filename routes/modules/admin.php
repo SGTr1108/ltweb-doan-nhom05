@@ -27,6 +27,7 @@ Route::prefix('admin')
     ->middleware(['auth', 'active', 'admin'])
     ->group(function () {
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+        Route::view('doi-mat-khau', 'admin.password')->name('password');
 
         Route::resource('danh-muc', DanhMucController::class)
             ->parameters(['danh-muc' => 'danhMuc'])

@@ -13,17 +13,18 @@ use App\Models\DanhMuc;
 use App\Models\HocPhan;
 use App\Models\SanPham;
 use App\Models\User;
+use App\Services\Admin\ProductImages;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class SanPhamController extends Controller
 {
+    public function __construct(private readonly ProductImages $images) {}
+
     public function index(Request $request): View
     {
         $q = trim((string) $request->query('q', ''));
@@ -73,14 +74,12 @@ class SanPhamController extends Controller
 
         $data['slug'] = $this->uniqueSlug($data['ten']);
 
-        if ($request->hasFile('hinh_anh')) {
-            $data['hinh_anh'] = $this->storeImage($request->file('hinh_anh'));
-        }
-
-        /** @var User $actor */
+        unset($data['hinh_anh']);
         $actor = $request->user();
-
-        DB::transaction(function () use ($data, $hocPhanIds, $tonKhoBanDau, $actor): void {
+        $this->images->save($request->file('hinh_anh'), function (?string $path) use ($data, $hocPhanIds, $tonKhoBanDau, $actor): void {
+            if ($path !== null) {
+                $data['hinh_anh'] = $path;
+            }
             $sanPham = SanPham::create($data);
             if ($hocPhanIds !== []) {
                 $sanPham->hocPhans()->sync($hocPhanIds);
@@ -104,7 +103,7 @@ class SanPhamController extends Controller
 
     public function edit(SanPham $sanPham): View
     {
-        $sanPham->load('hocPhans', 'bienDongTonKhos');
+        $sanPham->load(['hocPhans', 'bienDongTonKhos' => fn ($logs) => $logs->latest('id')->limit(5)]);
         $danhMucs = DanhMuc::orderBy('ten')->get();
         $hocPhans = HocPhan::orderBy('ma_hoc_phan')->get();
 
@@ -119,12 +118,13 @@ class SanPhamController extends Controller
 
         $data['slug'] = $this->uniqueSlug($data['ten'], $sanPham->id);
 
-        if ($request->hasFile('hinh_anh')) {
-            $this->deleteImage($sanPham->hinh_anh);
-            $data['hinh_anh'] = $this->storeImage($request->file('hinh_anh'));
-        }
-
-        DB::transaction(function () use ($sanPham, $data, $hocPhanIds): void {
+        unset($data['hinh_anh']);
+        $this->images->save($request->file('hinh_anh'), function (?string $path) use ($sanPham, $data, $hocPhanIds): void {
+            $sanPham = SanPham::lockForUpdate()->findOrFail($sanPham->id);
+            if ($path !== null) {
+                $this->images->retire($sanPham->hinh_anh);
+                $data['hinh_anh'] = $path;
+            }
             $sanPham->update($data);
             $sanPham->hocPhans()->sync($hocPhanIds);
         });
@@ -158,13 +158,20 @@ class SanPhamController extends Controller
 
     public function destroy(SanPham $sanPham): RedirectResponse
     {
-        if ($sanPham->chiTietDons()->exists() || $sanPham->chiTietGioHangs()->exists()) {
-            return back()->with('error', 'Không thể xóa sản phẩm đã phát sinh đơn hàng/giỏ hàng. Hãy chuyển trạng thái sang Vô hiệu hóa.');
-        }
+        $deleted = DB::transaction(function () use ($sanPham) {
+            $current = SanPham::lockForUpdate()->findOrFail($sanPham->id);
+            if ($current->chiTietDons()->exists() || $current->chiTietGioHangs()->exists() || $current->bienDongTonKhos()->exists() || $current->danhGias()->exists()) {
+                return false;
+            }
+            $current->hocPhans()->detach();
+            $current->delete();
+            $this->images->retire($current->hinh_anh);
 
-        $this->deleteImage($sanPham->hinh_anh);
-        $sanPham->hocPhans()->detach();
-        $sanPham->delete();
+            return true;
+        });
+        if (! $deleted) {
+            return back()->with('error', 'Sản phẩm đang được tham chiếu. Hãy chuyển trạng thái sang Vô hiệu hóa.');
+        }
 
         return redirect()->route('admin.san-pham.index')
             ->with('success', 'Đã xóa sản phẩm.');
@@ -233,26 +240,6 @@ class SanPhamController extends Controller
         }
 
         return $slug;
-    }
-
-    private function storeImage(UploadedFile $file): string
-    {
-        $disk = (string) config('bookstore.upload.disk', 'public');
-        $dir = (string) config('bookstore.upload.directory', 'products');
-
-        return (string) $file->store($dir, $disk);
-    }
-
-    private function deleteImage(?string $path): void
-    {
-        if (! $path) {
-            return;
-        }
-
-        $disk = (string) config('bookstore.upload.disk', 'public');
-        if (Storage::disk($disk)->exists($path)) {
-            Storage::disk($disk)->delete($path);
-        }
     }
 
     private function applyStockChange(

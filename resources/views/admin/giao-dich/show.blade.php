@@ -1,10 +1,10 @@
 @extends('layouts.admin')
 
-@section('title', 'Chi tiết giao dịch '.$giaoDich->ma_giao_dich_noi_bo)
+@section('title', 'Chi tiết giao dịch '.$giaoDich->ma_giao_dich)
 
 @section('content')
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h1 class="h4 fw-bold mb-0">Giao dịch <code>{{ $giaoDich->ma_giao_dich_noi_bo }}</code></h1>
+        <h1 class="h4 fw-bold mb-0">Giao dịch <code>{{ $giaoDich->ma_giao_dich }}</code></h1>
         <a href="{{ route('admin.giao-dich.index') }}" class="btn btn-outline-secondary btn-sm">Quay lại</a>
     </div>
 
@@ -20,7 +20,6 @@
                     <p class="mb-2"><strong>Số tiền thực thu:</strong> {{ number_format($giaoDich->so_tien_thuc_thu, 0, ',', '.') }} đ</p>
                     <p class="mb-2"><strong>Trạng thái:</strong> <x-status-badge :status="$giaoDich->trang_thai" /></p>
                     <p class="mb-2"><strong>Số lần đối soát:</strong> {{ $giaoDich->so_lan_doi_soat }}</p>
-                    <p class="mb-0"><strong>Ghi chú:</strong> {{ $giaoDich->ghi_chu ?? '-' }}</p>
                 </div>
             </div>
         </div>
@@ -33,21 +32,25 @@
                         <table class="table table-sm mb-0">
                             <thead class="table-light">
                                 <tr>
-                                    <th>Mã yêu cầu</th>
-                                    <th class="text-end">Số tiền</th>
+                                    <th>Mã hoàn tiền</th>
+                                    <th>Người yêu cầu</th>
+                                    <th class="text-end">Yêu cầu</th>
+                                    <th class="text-end">Đã hoàn</th>
                                     <th>Trạng thái</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @forelse ($giaoDich->hoanTiens as $ht)
                                     <tr>
-                                        <td><code>{{ $ht->ma_yeu_cau }}</code></td>
-                                        <td class="text-end">{{ number_format($ht->so_tien, 0, ',', '.') }} đ</td>
+                                        <td><code>{{ $ht->ma_hoan_tien }}</code></td>
+                                        <td>{{ $ht->nguoiYeuCau?->name ?? 'Hệ thống' }}</td>
+                                        <td class="text-end">{{ number_format($ht->so_tien_yeu_cau, 0, ',', '.') }} đ</td>
+                                        <td class="text-end">{{ $ht->so_tien_da_hoan === null ? '—' : number_format($ht->so_tien_da_hoan, 0, ',', '.').' đ' }}</td>
                                         <td><x-status-badge :status="$ht->trang_thai" /></td>
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="3" class="text-center text-muted py-3">Chưa có yêu cầu hoàn tiền.</td>
+                                        <td colspan="5" class="text-center text-muted py-3">Chưa có yêu cầu hoàn tiền.</td>
                                     </tr>
                                 @endforelse
                             </tbody>

@@ -25,6 +25,7 @@
         <nav aria-label="Điều hướng quản trị">
             <ul class="nav flex-column gap-1">
                 @foreach([
+                    ['admin/doi-mat-khau', 'Đổi mật khẩu', 'key'],
                     ['admin', 'Tổng quan', 'speedometer2'],
                     ['admin/san-pham', 'Sản phẩm', 'book'],
                     ['admin/danh-muc', 'Danh mục', 'folder'],

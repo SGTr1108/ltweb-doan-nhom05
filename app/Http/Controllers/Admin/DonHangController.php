@@ -59,7 +59,7 @@ class DonHangController extends Controller
             'user',
             'khuKyTucXa',
             'chiTiets.sanPham',
-            'lichSuTrangThais.nguoiThucHien',
+            'lichSuTrangThais' => fn ($history) => $history->latest('id')->with('nguoiThucHien'),
             'giaoDichThanhToans.hoanTiens',
         ]);
 
@@ -104,6 +104,6 @@ class DonHangController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('success','Đã xác nhận hàng trả.');
+        return back()->with('success', 'Đã xác nhận hàng trả.');
     }
 }
