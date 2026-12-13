@@ -8,7 +8,9 @@
         <div class="card border-0 shadow-sm rounded-3">
             <div class="card-body p-4 p-md-5">
                 <div class="text-center mb-4">
-                    <h1 class="h3 fw-bold" style="color: #5D4037;">Đăng nhập</h1>
+                    <img class="brand-image auth-logo" src="{{ asset('css/brand/student-bookstore.webp') }}"
+                         width="132" height="99" alt="Student Bookstore">
+                    <h1 class="h3 fw-bold text-brand">Đăng nhập</h1>
                     <p class="text-muted small">Chào mừng bạn quay lại Student Bookstore</p>
                 </div>
 

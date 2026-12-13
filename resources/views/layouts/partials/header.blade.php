@@ -4,7 +4,8 @@
             <div class="col-12 col-lg-auto">
                 <a href="{{ url('/') }}"
                    class="d-inline-flex align-items-center gap-2 text-brand text-decoration-none fw-bold fs-5">
-                    <i class="bi bi-book-half" aria-hidden="true"></i>
+                    <img class="brand-image brand-mark" src="{{ asset('css/brand/book-mark.webp') }}"
+                         width="48" height="42" alt="">
                     Student Bookstore
                 </a>
             </div>

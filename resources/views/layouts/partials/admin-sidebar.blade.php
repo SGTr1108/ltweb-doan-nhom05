@@ -4,7 +4,9 @@
        aria-labelledby="admin-sidebar-title">
 
     <div class="offcanvas-header d-lg-none">
-        <h2 id="admin-sidebar-title" class="h5 mb-0">
+        <h2 id="admin-sidebar-title" class="h5 mb-0 admin-brand">
+            <img class="brand-image brand-mark" src="{{ asset('css/brand/book-mark.webp') }}"
+                         width="48" height="42" alt="">
             LTW01 Admin
         </h2>
 
@@ -18,7 +20,9 @@
 
     <div class="offcanvas-body d-block p-3">
         <a href="{{ url('/admin') }}"
-           class="d-none d-lg-block text-white fw-bold fs-5 text-decoration-none mb-4">
+           class="admin-brand d-none d-lg-flex text-white fw-bold fs-5 text-decoration-none mb-4">
+            <img class="brand-image brand-mark" src="{{ asset('css/brand/book-mark.webp') }}"
+                         width="48" height="42" alt="">
             LTW01 Admin
         </a>
 

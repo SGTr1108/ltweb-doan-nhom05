@@ -172,6 +172,43 @@ a {
     background-color: var(--ltw-surface);
 }
 
+.brand-image {
+    display: block;
+    flex-shrink: 0;
+    max-width: 100%;
+    height: auto;
+    object-fit: contain;
+}
+
+.auth-logo {
+    margin: 0 auto 0.75rem;
+}
+
+.admin-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+}
+
+.admin-brand .brand-mark {
+    padding: 0.25rem;
+    border-radius: 0.5rem;
+    background-color: var(--ltw-background);
+}
+
+.site-header a:focus-visible {
+    outline: 3px solid var(--ltw-primary);
+    outline-offset: 3px;
+}
+
+@media (max-width: 479px) {
+    .site-header nav .nav {
+        justify-content: space-between;
+        --bs-nav-link-padding-x: 0.25rem;
+        --bs-nav-link-font-size: 0.875rem;
+    }
+}
+
 .site-header {
     border-bottom: 1px solid var(--ltw-border);
 }
