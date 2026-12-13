@@ -46,7 +46,7 @@
                     <tbody>
                         @foreach ($giaoDichs as $gd)
                             <tr>
-                                <td><code>{{ $gd->ma_giao_dich_noi_bo }}</code></td>
+                                <td><code>{{ $gd->ma_giao_dich }}</code></td>
                                 <td>
                                     <a href="{{ route('admin.don-hang.show', $gd->don_hang_id) }}" class="text-decoration-none fw-medium">
                                         {{ $gd->donHang->ma_don_hang ?? '#'.$gd->don_hang_id }}

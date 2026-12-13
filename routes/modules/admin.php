@@ -27,6 +27,7 @@ Route::prefix('admin')
     ->middleware(['auth', 'active', 'admin'])
     ->group(function () {
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+        Route::view('doi-mat-khau', 'admin.password')->name('password');
 
         Route::resource('danh-muc', DanhMucController::class)
             ->parameters(['danh-muc' => 'danhMuc'])
@@ -59,6 +60,7 @@ Route::prefix('admin')
 
         Route::get('don-hang', [DonHangController::class, 'index'])->name('don-hang.index');
         Route::get('don-hang/{donHang}', [DonHangController::class, 'show'])->name('don-hang.show');
+        Route::post('don-hang/{donHang}/tra-hang', [DonHangController::class, 'returned'])->name('don-hang.return');
         Route::patch('don-hang/{donHang}/trang-thai', [DonHangController::class, 'updateStatus'])
             ->name('don-hang.trang-thai');
 

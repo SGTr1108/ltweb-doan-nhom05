@@ -19,7 +19,7 @@
 @adminCsrf = REPLACE_LOCALLY
 
 ### API01 - Product list
-GET {{baseUrl}}/api/v1/san-pham?q=lap%20trinh&gia_min=50000&gia_max=150000&page=1
+GET {{baseUrl}}/api/v1/san-pham?q=lap%20trinh&gia_min=50000&gia_max=150000&sort=old&page=1
 Accept: application/json
 
 ### API02 - Product detail
@@ -147,12 +147,24 @@ Content-Type: application/json
 GET {{baseUrl}}/thanh-toan/momo/return
 Cookie: {{customerCookie}}
 
-### API17 - Refund endpoint (disabled template)
+### Prerequisite for API17 (F01) - Issue once per independent operation (disabled, test only)
+# @name refundOperation
+# POST {{baseUrl}}/admin/giao-dich/{{transactionId}}/hoan-tien/operation
+# Accept: application/json
+# Cookie: {{adminCookie}}
+# X-CSRF-TOKEN: {{adminCsrf}}
+
+### API17 - Confirm (disabled, test only). Retry this block with the same token and payload.
 # POST {{baseUrl}}/admin/giao-dich/{{transactionId}}/hoan-tien
 # Accept: application/json
 # Content-Type: application/json
 # Cookie: {{adminCookie}}
 # X-CSRF-TOKEN: {{adminCsrf}}
 #
-# Confirm request fields with the provider before enabling.
+# {
+#   "refund_operation_id": "{{refundOperation.response.body.$.data.refund_operation_id}}",
+#   "so_tien": 30000,
+#   "ly_do": "Hủy đơn"
+# }
+# 201 records the request. 200 returns the existing request. Check data.trang_thai.
 # Sandbox only. Never refund real money from this file.

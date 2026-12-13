@@ -5,6 +5,8 @@
 @import '@fontsource/be-vietnam-pro/500.css';
 @import '@fontsource/be-vietnam-pro/600.css';
 @import '@fontsource/be-vietnam-pro/700.css';
+@import './pages/home.css';
+@import './pages/catalog.css';
 
 :root {
     --ltw-primary: #5D4037;
@@ -170,6 +172,43 @@ a {
     background-color: var(--ltw-surface);
 }
 
+.brand-image {
+    display: block;
+    flex-shrink: 0;
+    max-width: 100%;
+    height: auto;
+    object-fit: contain;
+}
+
+.auth-logo {
+    margin: 0 auto 0.75rem;
+}
+
+.admin-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+}
+
+.admin-brand .brand-mark {
+    padding: 0.25rem;
+    border-radius: 0.5rem;
+    background-color: var(--ltw-background);
+}
+
+.site-header a:focus-visible {
+    outline: 3px solid var(--ltw-primary);
+    outline-offset: 3px;
+}
+
+@media (max-width: 479px) {
+    .site-header nav .nav {
+        justify-content: space-between;
+        --bs-nav-link-padding-x: 0.25rem;
+        --bs-nav-link-font-size: 0.875rem;
+    }
+}
+
 .site-header {
     border-bottom: 1px solid var(--ltw-border);
 }
@@ -218,9 +257,10 @@ a {
     min-height: 44px;
 }
 
-.admin-sidebar {
+.admin-sidebar.offcanvas-lg {
     --bs-offcanvas-width: 260px;
-    background-color: var(--ltw-primary);
+    /* Bootstrap makes desktop offcanvas backgrounds transparent with !important. */
+    background-color: #49332A !important;
     color: #FFFFFF;
 }
 
@@ -231,9 +271,23 @@ a {
     border-radius: 0.5rem;
 }
 
-.admin-sidebar .nav-link:hover,
+.admin-sidebar .nav-link .bi {
+    color: #F5E6D3;
+}
+
+.admin-sidebar .nav-link:hover {
+    color: #FFFFFF;
+    background-color: #63473B;
+}
+
 .admin-sidebar .nav-link.active {
-    background-color: rgba(255, 255, 255, 0.15);
+    color: #FFFFFF;
+    background-color: #795548;
+}
+
+.admin-sidebar :is(a, button):focus-visible {
+    outline: 3px solid #F5E6D3;
+    outline-offset: 2px;
 }
 
 .admin-content {

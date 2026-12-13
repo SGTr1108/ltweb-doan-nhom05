@@ -46,7 +46,7 @@
                                 <td><x-status-badge :status="$dm->trang_thai" /></td>
                                 <td class="text-end">
                                     <a href="{{ route('admin.danh-muc.edit', $dm) }}" class="btn btn-sm btn-outline-primary">Sửa</a>
-                                    <form action="{{ route('admin.danh-muc.destroy', $dm) }}" method="post" class="d-inline" onsubmit="return confirm('Xóa danh mục này?')">
+                                    <form action="{{ route('admin.danh-muc.destroy', $dm) }}" method="post" class="d-inline" data-confirm-delete="Xóa danh mục này?">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>

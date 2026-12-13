@@ -34,61 +34,36 @@
         </div>
     </div>
 
-    <div class="card shadow-sm">
-        <div class="card-header bg-white fw-semibold">Biểu đồ & Bảng doanh thu theo ngày</div>
-        <div class="card-body">
-            @if ($series->isEmpty())
-                <p class="text-muted mb-0">Không có đơn hoàn tất trong khoảng thời gian đã chọn.</p>
-            @else
-                <canvas id="revenueChart" height="110" class="mb-4"></canvas>
-                <div class="table-responsive">
-                    <table class="table table-sm table-striped mb-0">
-                        <thead>
-                            <tr>
-                                <th>Ngày</th>
-                                <th class="text-end">Số đơn hoàn tất</th>
-                                <th class="text-end">Doanh thu</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($series as $row)
+    @foreach (['ngay' => $series, 'thang' => $monthly] as $period => $rows)
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white fw-semibold">Biểu đồ & Bảng doanh thu theo {{ $period === 'ngay' ? 'ngày' : 'tháng' }}</div>
+            <div class="card-body">
+                @if ($rows->isEmpty())
+                    <p class="text-muted mb-0">Không có đơn hoàn tất trong khoảng thời gian đã chọn.</p>
+                @else
+                    <canvas data-revenue="{{ json_encode($rows, JSON_THROW_ON_ERROR) }}" height="110" class="mb-4"></canvas>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-striped mb-0">
+                            <thead>
                                 <tr>
-                                    <td>{{ $row['ngay'] }}</td>
-                                    <td class="text-end">{{ $row['so_don'] }}</td>
-                                    <td class="text-end fw-semibold">{{ number_format($row['doanh_thu'], 0, ',', '.') }} đ</td>
+                                    <th>{{ $period === 'ngay' ? 'Ngày' : 'Tháng' }}</th>
+                                    <th class="text-end">Số đơn hoàn tất</th>
+                                    <th class="text-end">Doanh thu</th>
                                 </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
+                            </thead>
+                            <tbody>
+                                @foreach ($rows as $row)
+                                    <tr>
+                                        <td>{{ $row[$period] }}</td>
+                                        <td class="text-end">{{ $row['so_don'] }}</td>
+                                        <td class="text-end fw-semibold">{{ number_format($row['doanh_thu'], 0, ',', '.') }} đ</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+            </div>
         </div>
-    </div>
+    @endforeach
 @endsection
-
-@push('scripts')
-@if ($series->isNotEmpty())
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
-<script>
-    if (window.Chart) {
-        new Chart(document.getElementById('revenueChart'), {
-            type: 'bar',
-            data: {
-                labels: @json($series->pluck('ngay')),
-                datasets: [{
-                    label: 'Doanh thu (VNĐ)',
-                    data: @json($series->pluck('doanh_thu')),
-                    backgroundColor: '#123b6d',
-                    borderRadius: 4
-                }]
-            },
-            options: {
-                responsive: true,
-                plugins: { legend: { display: false } },
-                scales: { y: { beginAtZero: true } }
-            }
-        });
-    }
-</script>
-@endif
-@endpush

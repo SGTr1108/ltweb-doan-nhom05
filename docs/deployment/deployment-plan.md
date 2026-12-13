@@ -27,3 +27,14 @@ Chỉ migrate sau backup và review migration; không migrate:fresh/seed demo tr
 
 ## 5. Rollback và bàn giao
 Nếu lỗi nghiêm trọng: ngừng ghi/maintenance phù hợp, bảo toàn giao dịch đang xử lý, rollback code về release trước; DB migration chỉ rollback nếu an toàn, nếu không restore backup theo kế hoạch và đối soát giao dịch phát sinh. Không xóa lịch sử tài chính. Kiểm tra lại worker/cache và smoke. Bàn giao README setup, tài khoản demo an toàn, URL HTTPS, Git hash, api.http, report/test evidence, video YouTube, tỷ lệ đóng góp thực tế có chữ ký. Hạn N1–N7 tương đối, chưa có ngày nộp chính thức.
+
+## 6. Lũy và Sang · Điều kiện nghiệm thu MoMo còn mở
+
+Tất cả mục dưới chờ xác minh trên hosting. Ghi ngày, release, kết quả và bằng chứng đã che thông tin nhạy cảm.
+
+- [ ] PHP/Laravel tương thích lock, document root public, HTTPS công khai, proxy tin cậy nếu cần. Xác minh APP_DEBUG=false, SESSION_SECURE_COOKIE=true, HttpOnly, SameSite và phiên sau redirect.
+- [ ] Database đúng môi trường, quyền tối thiểu. Thử backup, khôi phục và rollback có đối soát E18/E19.
+- [ ] Cấp năm biến [MoMo](../../README.md) qua quản lý secret, xác minh URL return và IPN HTTPS public. Chỉ dùng tài khoản Sandbox được duyệt. Không ghi khóa, token, chữ ký, cookie hay dữ liệu khách vào log bàn giao.
+- [ ] Thu bằng chứng riêng cho Create, Query, IPN, Refund và Query Refund thật. Đối chiếu đơn, số tiền, tham chiếu, replay và trạng thái cuối trong CSDL. Không đưa giao dịch thật vào production.
+- [ ] Đăng ký cron mỗi phút, kiểm `momo:dispatch`, cache khóa chung, queue production có giám sát, restart worker sau deploy. Theo dõi backlog, timeout, failed_jobs và cảnh báo E19 treo.
+- [ ] Đo cấu hình hiệu lực. Mã hiện đặt connect 5s, HTTP 30s, job 45s, tries 3, backoff 60/180s, unique TTL 600s. Database retry_after mặc định 90s. Xác minh giới hạn worker OS và tổng thời gian job trước khi phát lại. Queue chờ lâu có thể hết TTL, luôn giữ idempotency tại DB. Thử [recovery và concurrency](../development/group-integration-checklist.md) trong môi trường cô lập trước khi triển khai.

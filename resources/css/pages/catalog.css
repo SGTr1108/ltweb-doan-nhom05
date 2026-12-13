@@ -1,0 +1,129 @@
+.page-catalog {
+    --catalog-media-height: clamp(6rem, 17vw, 9rem);
+}
+
+.page-catalog .product-card {
+    background: var(--ltw-surface);
+    border-color: var(--ltw-border);
+    border-radius: var(--ltw-radius);
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.page-catalog .product-card:is(:hover, :focus-within) {
+    border-color: var(--ltw-secondary);
+    box-shadow: 0 0.25rem 0.75rem rgb(48 37 31 / 10%);
+}
+
+.page-catalog .catalog-product-media {
+    display: grid;
+    place-items: center;
+    height: var(--catalog-media-height);
+    padding: 0.5rem;
+    background: var(--ltw-background);
+}
+
+.page-catalog .catalog-product-media .product-image {
+    width: auto;
+    height: 100%;
+    max-height: calc(var(--catalog-media-height) - 1rem);
+    aspect-ratio: 3 / 4;
+    object-fit: contain;
+    background: transparent;
+}
+
+.page-catalog .catalog-product-media .product-placeholder {
+    aspect-ratio: auto;
+    background: transparent;
+    color: var(--ltw-secondary);
+    font-size: clamp(1.75rem, 4vw, 2.5rem);
+}
+
+.page-catalog .product-title a {
+    min-height: 44px;
+    color: var(--ltw-primary);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.page-catalog .product-title a:is(:hover, :focus-visible) {
+    text-decoration: underline;
+}
+
+.page-catalog .product-card .price {
+    font-size: 1.125rem;
+    overflow-wrap: anywhere;
+}
+
+.page-catalog .badge.catalog-stock {
+    max-width: 100%;
+    background: var(--ltw-background);
+    color: var(--ltw-muted);
+    white-space: normal;
+    line-height: 1.3;
+}
+
+.page-catalog .badge.catalog-stock-available {
+    background: var(--ltw-accent);
+    color: var(--ltw-text);
+}
+
+.page-catalog > nav:has(> .pagination) {
+    text-align: center;
+}
+
+.page-catalog .pagination {
+    --bs-pagination-color: var(--ltw-primary);
+    --bs-pagination-bg: var(--ltw-surface);
+    --bs-pagination-border-color: var(--ltw-border);
+    --bs-pagination-hover-color: var(--ltw-text);
+    --bs-pagination-hover-bg: var(--ltw-background);
+    --bs-pagination-hover-border-color: var(--ltw-secondary);
+    --bs-pagination-focus-color: var(--ltw-primary);
+    --bs-pagination-focus-bg: var(--ltw-background);
+    --bs-pagination-focus-box-shadow: none;
+    --bs-pagination-active-color: var(--ltw-surface);
+    --bs-pagination-active-bg: var(--ltw-primary);
+    --bs-pagination-active-border-color: var(--ltw-primary);
+    --bs-pagination-disabled-color: var(--ltw-muted);
+    --bs-pagination-disabled-bg: var(--ltw-background);
+    --bs-pagination-disabled-border-color: var(--ltw-border);
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.page-catalog .pagination .page-link {
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    margin-left: 0;
+    border-radius: 0.5rem;
+    overflow-wrap: anywhere;
+}
+
+.page-catalog .pagination .page-link:focus-visible {
+    outline: 2px solid var(--ltw-primary);
+    outline-offset: 1px;
+}
+
+@media (min-width: 768px) {
+    .page-catalog > nav:has(> .pagination) {
+        text-align: end;
+    }
+
+    .page-catalog .pagination {
+        justify-content: flex-end;
+    }
+}
+
+@media (min-width: 992px) {
+    .page-catalog {
+        --catalog-media-height: clamp(7.5rem, 12vw, 11.25rem);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .page-catalog .product-card {
+        transition: none;
+    }
+}

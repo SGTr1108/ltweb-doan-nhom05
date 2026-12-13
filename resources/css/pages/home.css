@@ -1,0 +1,117 @@
+.page-home .home-hero {
+    background-image: radial-gradient(ellipse at right center, var(--ltw-secondary), transparent 62%);
+}
+
+.page-home .home-hero-title {
+    max-width: 20ch;
+    font-size: clamp(1.75rem, 3.6vw, 2rem);
+}
+
+.page-home .home-hero-description {
+    max-width: 48ch;
+}
+
+.page-home .home-hero-art {
+    display: grid;
+    place-items: center;
+    width: min(100%, 16rem);
+    min-height: 7rem;
+    margin-inline: auto;
+    border: 1px solid var(--ltw-accent);
+    border-radius: 50%;
+    background: var(--ltw-primary);
+    color: var(--ltw-accent);
+    font-size: clamp(3rem, 8vw, 6rem);
+    line-height: 1;
+}
+
+.page-home .home-category {
+    color: var(--ltw-primary);
+    overflow-wrap: anywhere;
+}
+
+.page-home .home-category-icon {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 0.5rem;
+    background: var(--ltw-background);
+    font-size: 1.25rem;
+}
+
+.page-home .home-product {
+    background: var(--ltw-surface);
+    border-radius: var(--ltw-radius);
+}
+
+.page-home .home-category,
+.page-home .home-product {
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.page-home .home-category:is(:hover, :focus-visible), .page-home .home-product:is(:hover, :focus-within) {
+    border-color: var(--ltw-secondary);
+    box-shadow: 0 0.25rem 0.75rem rgb(48 37 31 / 10%);
+}
+
+.page-home .home-product-media {
+    display: grid;
+    place-items: center;
+    height: clamp(6rem, 17vw, 9rem);
+    padding: 0.5rem;
+    background: var(--ltw-background);
+}
+
+.page-home .home-product-media .product-image {
+    width: auto;
+    height: 100%;
+    max-height: calc(clamp(6rem, 17vw, 9rem) - 1rem);
+    background: transparent;
+}
+
+.page-home .home-product-placeholder {
+    color: var(--ltw-secondary);
+    font-size: 2rem;
+}
+
+.page-home .home-product-title {
+    font-size: 1rem;
+}
+
+.page-home .home-product-title a {
+    min-height: 44px;
+    color: var(--ltw-text);
+    text-decoration-color: var(--ltw-secondary);
+}
+
+.page-home .home-product-price {
+    font-size: 1.125rem;
+    overflow-wrap: anywhere;
+}
+
+.page-home .badge.home-stock {
+    max-width: 100%;
+    background: var(--ltw-background);
+    color: var(--ltw-muted);
+    line-height: 1.3;
+    white-space: normal;
+}
+
+.page-home .badge.home-stock-available {
+    background: var(--ltw-accent);
+    color: var(--ltw-text);
+}
+
+@media (min-width: 768px) {
+    .page-home .home-hero-art {
+        min-height: 10rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .page-home .home-category,
+    .page-home .home-product {
+        transition: none;
+    }
+}

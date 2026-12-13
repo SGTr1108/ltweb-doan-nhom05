@@ -2,7 +2,9 @@
     <div class="container-xxl">
         <div class="row g-4">
             <div class="col-12 col-md-6">
-                <h2 class="h5 text-brand">
+                <h2 class="h5 text-brand d-flex align-items-center gap-2">
+                    <img class="brand-image brand-mark" src="{{ asset('css/brand/book-mark.webp') }}"
+                         width="48" height="42" alt="">
                     Student Bookstore
                 </h2>
 

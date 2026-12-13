@@ -57,7 +57,7 @@
             <div class="card shadow-sm">
                 <div class="card-header bg-white fw-semibold">Lịch sử trạng thái</div>
                 <ul class="list-group list-group-flush small">
-                    @forelse ($donHang->lichSuTrangThais()->latest('id')->get() as $ls)
+                    @forelse ($donHang->lichSuTrangThais as $ls)
                         <li class="list-group-item d-flex justify-content-between align-items-center">
                             <div>
                                 <span class="fw-semibold">{{ $ls->trang_thai_cu ?? 'Mới' }} → {{ $ls->trang_thai_moi }}</span>
@@ -90,12 +90,22 @@
             <div class="card shadow-sm">
                 <div class="card-header bg-white fw-semibold">Chuyển trạng thái đơn (IC05)</div>
                 <div class="card-body">
+                    @if ($donHang->trang_thai->value==='da_huy' && $donHang->bat_dau_giao_at && !$donHang->hoan_ton_at)
+                        <form method="post" action="{{ route('admin.don-hang.return', $donHang) }}">
+                            @csrf
+                            <button class="btn btn-primary">Xác nhận đã nhận lại hàng</button>
+                        </form>
+                    @endif
                     @if ($allowedNext === [])
                         <p class="text-muted small mb-0">Đơn hàng đang ở trạng thái kết thúc, không thể chuyển tiếp.</p>
                     @else
                         <form action="{{ route('admin.don-hang.trang-thai', $donHang) }}" method="post">
                             @csrf
                             @method('PATCH')
+                            <input type="hidden" name="operation_id" value="{{ \Illuminate\Support\Str::uuid() }}">
+                            @if ($donHang->phuong_thuc_thanh_toan->value==='cod' && in_array('hoan_tat',$allowedNext))
+                            <label><input type="checkbox" name="confirm_cod" value="1"> Đã thu đủ {{ number_format($donHang->tong_thanh_toan) }} đ COD</label>
+                            @endif
                             <div class="mb-3">
                                 <label for="trang_thai_moi" class="form-label">Trạng thái tiếp theo</label>
                                 <select id="trang_thai_moi" name="trang_thai_moi" class="form-select form-select-sm" required>

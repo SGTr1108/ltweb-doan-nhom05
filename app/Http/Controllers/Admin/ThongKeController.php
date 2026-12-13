@@ -18,8 +18,8 @@ class ThongKeController extends Controller
     public function doanhThu(Request $request): View
     {
         $validated = $request->validate([
-            'tu_ngay' => ['nullable', 'date'],
-            'den_ngay' => ['nullable', 'date', 'after_or_equal:tu_ngay'],
+            'tu_ngay' => ['nullable', 'date_format:Y-m-d'],
+            'den_ngay' => ['nullable', 'date_format:Y-m-d', ...($request->filled('tu_ngay') ? ['after_or_equal:tu_ngay'] : [])],
         ]);
 
         $range = $this->thongKe->resolveDateRange(
@@ -35,6 +35,7 @@ class ThongKeController extends Controller
             'to' => $range['to'],
             'kpis' => $kpis,
             'series' => $series,
+            'monthly' => $this->thongKe->monthlyRevenueSeries($series),
         ]);
     }
 

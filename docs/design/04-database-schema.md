@@ -2445,3 +2445,20 @@ Chờ phê duyệt
 Chưa thực hiện
 
 Sau khi phê duyệt: 11/12 bước, tương đương 91,67%.
+
+## Phụ lục GI04B – Nhật ký kỹ thuật IC01
+
+D09 ngày 13/12/2026 phê duyệt duy nhất bảng kỹ thuật `lich_su_hop_nhat_gio_hang` ngoài danh mục nghiệp vụ E01–E21. E07 và E08 chỉ giữ trạng thái giỏ hiện tại. Khóa E12 gắn với đơn hàng. Cache và session có thể hết hạn. Không cấu trúc nào trong số đó cung cấp lịch sử hợp nhất bền vững theo từng Customer.
+
+| Cột | Kiểu trong Laravel Schema | Ràng buộc |
+|---|---|---|
+| id | id | PK tự tăng |
+| user_id | foreignId | fk_lshngh_user đến users.id, RESTRICT khi xóa |
+| merge_token | uuid | uq_lshngh_user_token trên cặp user_id và merge_token |
+| payload_hash | char(64) | SHA-256 của bản đồ ID sản phẩm và số lượng đã chuẩn hóa, sắp theo ID |
+| result_snapshot | json | cartId, changedLines, warnings, replayed |
+| created_at | dateTime | Thời điểm ghi nhận |
+
+Tất cả cột bắt buộc. Service kiểm tra vai trò Customer đang hoạt động dưới khóa user. Một transaction ghi cả E07, E08 và nhật ký. Lỗi trước commit hoàn tác đồng thời. Lặp lại sau commit đọc snapshot, không cộng số lượng. Không đặt TTL hoặc tác vụ xóa. Việc giảm thời gian lưu cần phương án bảo toàn khả năng nhận diện yêu cầu cũ và phê duyệt riêng.
+
+Migration `2026_12_13_000001_create_lich_su_hop_nhat_gio_hang_table.php` sử dụng Schema Builder và khóa ngoại cùng kiểu với E07. SQLite kiểm tra qua CartMergeRestartTest. MariaDB chưa thực thi. Phải có bảng này trước khi bật luồng đăng nhập có giỏ khách ở môi trường đích. Hàm down chỉ tác động bảng mới nhưng làm mất chứng cứ replay. Khi cần lùi ứng dụng, ưu tiên giữ bảng và dữ liệu, không tự động chạy down.

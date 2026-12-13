@@ -31,7 +31,8 @@
                     <form action="{{ route('admin.san-pham.ton-kho', $sanPham) }}" method="post" novalidate>
                         @csrf
                         <div class="mb-3">
-                            <label for="so_luong_thay_doi" class="form-label">Số lượng thay đổi (+ nhập / - xuất) *</label>
+                            <input type="hidden" name="operation_id" value="{{ \Illuminate\Support\Str::uuid() }}">
+<label for="so_luong_thay_doi" class="form-label">Số lượng thay đổi (+ nhập / - xuất) *</label>
                             <input type="number" id="so_luong_thay_doi" name="so_luong_thay_doi" class="form-control @error('so_luong_thay_doi') is-invalid @enderror" required>
                             @error('so_luong_thay_doi') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
@@ -48,7 +49,7 @@
             <div class="card shadow-sm">
                 <div class="card-header bg-white fw-semibold">Lịch sử biến động gần đây</div>
                 <ul class="list-group list-group-flush small">
-                    @forelse ($sanPham->bienDongTonKhos()->latest('id')->limit(5)->get() as $log)
+                    @forelse ($sanPham->bienDongTonKhos as $log)
                         <li class="list-group-item d-flex justify-content-between">
                             <div>
                                 <div class="fw-medium">{{ $log->ly_do }}</div>

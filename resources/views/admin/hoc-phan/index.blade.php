@@ -44,7 +44,7 @@
                                 <td><x-status-badge :status="$hp->trang_thai" /></td>
                                 <td class="text-end">
                                     <a href="{{ route('admin.hoc-phan.edit', $hp) }}" class="btn btn-sm btn-outline-primary">Sửa</a>
-                                    <form action="{{ route('admin.hoc-phan.destroy', $hp) }}" method="post" class="d-inline" onsubmit="return confirm('Xóa học phần này?')">
+                                    <form action="{{ route('admin.hoc-phan.destroy', $hp) }}" method="post" class="d-inline" data-confirm-delete="Xóa học phần này?">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>

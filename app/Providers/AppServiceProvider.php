@@ -2,6 +2,20 @@
 
 namespace App\Providers;
 
+use App\Contracts\GiaoHangServiceInterface;
+use App\Contracts\HoanTienServiceInterface;
+use App\Contracts\SanPhamServiceInterface;
+use App\Contracts\ThanhToanServiceInterface;
+use App\Services\DeliveryQuoteService;
+use App\Services\HoanTienService;
+use App\Services\ProductCatalogService;
+use App\Services\ThanhToanService;
+use App\Contracts\DonHangServiceInterface;
+use App\Contracts\GioHangServiceInterface;
+use App\Contracts\TonKhoServiceInterface;
+use App\Services\DonHangService;
+use App\Services\GioHangService;
+use App\Services\TonKhoService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
@@ -13,7 +27,28 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        $this->app->bind(
+            GiaoHangServiceInterface::class,
+            DeliveryQuoteService::class
+        );
+
+        $this->app->bind(
+            HoanTienServiceInterface::class,
+            HoanTienService::class
+        );
+
+        $this->app->bind(
+            ThanhToanServiceInterface::class,
+            ThanhToanService::class
+        );
+
+        $this->app->bind(
+            SanPhamServiceInterface::class,
+            ProductCatalogService::class
+        );
+        $this->app->singleton(TonKhoServiceInterface::class, TonKhoService::class);
+        $this->app->singleton(GioHangServiceInterface::class, GioHangService::class);
+        $this->app->singleton(DonHangServiceInterface::class, DonHangService::class);
     }
 
     public function boot(): void
@@ -65,9 +100,8 @@ class AppServiceProvider extends ServiceProvider
         ] as $name => $maximum) {
             RateLimiter::for(
                 $name,
-                fn (Request $request) =>
-                    Limit::perMinute($maximum)
-                        ->by($name.':'.$identity($request))
+                fn (Request $request) => Limit::perMinute($maximum)
+                    ->by($name.':'.$identity($request))
             );
         }
     }
