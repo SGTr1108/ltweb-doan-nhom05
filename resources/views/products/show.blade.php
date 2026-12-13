@@ -30,7 +30,7 @@
 
                 @if($product->so_luong_ton > 0 && !auth()->user()?->laAdmin())
                     <form data-submit-once method="post" action="{{ route('cart.store') }}" class="d-flex gap-2 mb-3">
-                        @csrf
+                        <input type="hidden" name="_token" value="{{ csrf_token() }}">
                         <input type="hidden" name="san_pham_id" value="{{ $product->id }}">
                         <label>Số lượng <input class="form-control" name="so_luong" type="number" min="1" max="{{ min(1000,$product->so_luong_ton) }}" value="1" required></label>
                         <button class="btn btn-primary align-self-end">Thêm vào giỏ hàng</button>
@@ -76,7 +76,7 @@
         @auth
             @if($userReview)
                 <form data-review-form method="POST" action="{{ url('/api/v1/danh-gia/' . $userReview->id) }}" class="border rounded p-3 mb-4 bg-light">
-                    @csrf
+                    <input type="hidden" name="_token" value="{{ csrf_token() }}">
                     @method('PATCH')
                     <h3 class="h6 fw-bold" style="color: #5D4037;">Chỉnh sửa đánh giá của bạn</h3>
                     <div class="mb-2">
@@ -94,7 +94,7 @@
                 </form>
             @elseif($canReview)
                 <form data-review-form method="POST" action="{{ url('/api/v1/san-pham/' . $product->id . '/danh-gia') }}" class="border rounded p-3 mb-4 bg-light">
-                    @csrf
+                    <input type="hidden" name="_token" value="{{ csrf_token() }}">
                     <h3 class="h6 fw-bold" style="color: #5D4037;">Viết đánh giá của bạn</h3>
                     <div class="mb-2">
                         <label for="review-stars" class="form-label small fw-medium">Số sao (1–5)</label>

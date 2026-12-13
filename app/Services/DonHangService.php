@@ -469,7 +469,7 @@ class DonHangService implements DonHangServiceInterface
             $history->save();
 
             return $order;
-        });
+        }, attempts: 3);
 
         $this->cleanupCart($order, $confirmation, $session, $couponIds);
 

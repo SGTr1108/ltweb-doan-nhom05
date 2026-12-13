@@ -341,7 +341,7 @@ class GioHangService implements GioHangServiceInterface
 
                 $line->so_luong = $soLuongMoi;
                 $this->saveLine($line);
-            });
+            }, attempts: 3);
         } else {
             $guestItems = $this->readGuestItems($session);
             $soLuongMoi = ($guestItems[$sanPhamId] ?? 0) + $soLuong;

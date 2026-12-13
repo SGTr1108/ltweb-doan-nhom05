@@ -220,9 +220,10 @@ a {
     min-height: 44px;
 }
 
-.admin-sidebar {
+.admin-sidebar.offcanvas-lg {
     --bs-offcanvas-width: 260px;
-    background-color: var(--ltw-primary);
+    /* Bootstrap makes desktop offcanvas backgrounds transparent with !important. */
+    background-color: #49332A !important;
     color: #FFFFFF;
 }
 
@@ -233,9 +234,23 @@ a {
     border-radius: 0.5rem;
 }
 
-.admin-sidebar .nav-link:hover,
+.admin-sidebar .nav-link .bi {
+    color: #F5E6D3;
+}
+
+.admin-sidebar .nav-link:hover {
+    color: #FFFFFF;
+    background-color: #63473B;
+}
+
 .admin-sidebar .nav-link.active {
-    background-color: rgba(255, 255, 255, 0.15);
+    color: #FFFFFF;
+    background-color: #795548;
+}
+
+.admin-sidebar :is(a, button):focus-visible {
+    outline: 3px solid #F5E6D3;
+    outline-offset: 2px;
 }
 
 .admin-content {

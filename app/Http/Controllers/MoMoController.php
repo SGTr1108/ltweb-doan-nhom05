@@ -17,6 +17,8 @@ final class MoMoController extends Controller
 {
     public function create(Request $request, ThanhToanServiceInterface $payments): Response
     {
+        abort_unless(config('momo.enabled'), 403);
+
         $data = $request->validate(['ma_don_hang' => ['required', 'string', 'max:32']]);
         $order = DonHang::cuaUser($request->user()->id)->where('ma_don_hang', $data['ma_don_hang'])->firstOrFail();
         $result = $payments->khoiTaoMoMo($order);

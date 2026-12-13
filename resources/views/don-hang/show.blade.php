@@ -190,7 +190,7 @@
         @endif
     </div>
 </div>
-@if($donHang->trang_thai->value==='cho_xac_nhan' && $donHang->phuong_thuc_thanh_toan->value==='momo' && !$donHang->giao_dich_duoc_chap_nhan_id && $donHang->het_han_thanh_toan_at?->isFuture())
+@if(config('momo.enabled') && $donHang->trang_thai->value==='cho_xac_nhan' && $donHang->phuong_thuc_thanh_toan->value==='momo' && !$donHang->giao_dich_duoc_chap_nhan_id && $donHang->het_han_thanh_toan_at?->isFuture())
 <form data-submit-once action="{{ route('momo.create') }}" method="post">
 @csrf
 <input type="hidden" name="ma_don_hang" value="{{ $donHang->ma_don_hang }}">

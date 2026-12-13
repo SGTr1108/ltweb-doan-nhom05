@@ -78,7 +78,7 @@ class DonHangController extends Controller
             'khu_ky_tuc_xa_id' => ['nullable', 'integer', 'required_if:hinh_thuc_nhan_hang,giao_ky_tuc_xa'],
             'phuong_thuc_thanh_toan' => ['required', Rule::in([
                 PhuongThucThanhToan::COD->value,
-                PhuongThucThanhToan::MOMO->value,
+                ...(config('momo.enabled') ? [PhuongThucThanhToan::MOMO->value] : []),
             ])],
             'ghi_chu_khach_hang' => ['nullable', 'string', 'max:500'],
         ], [

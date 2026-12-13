@@ -10,7 +10,7 @@
         <ul>
             <li>Tra cứu giáo trình nhanh chóng theo từng học phần.</li>
             <li>Hỗ trợ nhận sách tại quầy miễn phí, giao tận Ký túc xá và giao ngoài KTX.</li>
-            <li>Thanh toán linh hoạt qua tiền mặt hoặc MoMo.</li>
+            <li>Thanh toán bằng tiền mặt{{ config('momo.enabled') ? ' hoặc MoMo' : '' }}.</li>
         </ul>
     </div>
 </div>

@@ -352,6 +352,21 @@ class CartAndCheckoutTest extends TestCase
         ]);
     }
 
+    public function test_disabled_wallet_blocks_new_payments_but_allows_cod(): void
+    {
+        config(['momo.enabled' => false]);
+        $payload = $this->basket('momo');
+        $this->get('/dat-hang')->assertOk()->assertDontSee('value="momo"', false);
+        foreach (['/dat-hang/xac-nhan', '/dat-hang'] as $path) {
+            $this->postJson($path, $payload)->assertUnprocessable()->assertJsonValidationErrors('phuong_thuc_thanh_toan');
+        }
+        $this->postJson(route('momo.create'), ['ma_don_hang' => 'TEST'])->assertForbidden();
+        $payload['phuong_thuc_thanh_toan'] = 'cod';
+        $this->post('/dat-hang/xac-nhan', $payload)->assertOk();
+        $this->post('/dat-hang', $payload)->assertRedirect();
+        $this->assertDatabaseHas('don_hang', ['phuong_thuc_thanh_toan' => 'cod', 'user_id' => $this->customer->id]);
+    }
+
     private function basket(string $method = 'cod'): array
     {
         $sp = $this->createProduct('NEW', 'Book', 110001, 4);

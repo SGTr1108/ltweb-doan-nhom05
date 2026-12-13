@@ -18,6 +18,7 @@ trait MoMoFixtures
     {
         Http::preventStrayRequests();
         config(['momo' => [
+            'enabled' => true,
             'partner_code' => 'TEST', 'access_key' => 'fixture', 'secret_key' => 'fixture-only',
             'redirect_url' => 'https://example.org/thanh-toan/momo/return',
             'ipn_url' => 'https://example.org/thanh-toan/momo/ipn',

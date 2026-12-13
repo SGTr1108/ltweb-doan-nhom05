@@ -171,7 +171,7 @@
                 </div>
                 <div class="card-body">
                     @php
-                        $selectedPay = old('phuong_thuc_thanh_toan', 'cod');
+                        $selectedPay = config('momo.enabled') ? old('phuong_thuc_thanh_toan', 'cod') : 'cod';
                     @endphp
                     <div class="d-flex flex-column gap-2">
                         <label class="border rounded p-3 d-flex align-items-start gap-2">
@@ -186,6 +186,7 @@
                             </div>
                         </label>
 
+                        @if(config('momo.enabled'))
                         <label class="border rounded p-3 d-flex align-items-start gap-2">
                             <input type="radio"
                                    name="phuong_thuc_thanh_toan"
@@ -197,6 +198,7 @@
                                 <small class="text-muted">Chuyển hướng sang cổng thanh toán MoMo (hiệu lực trong 15 phút)</small>
                             </div>
                         </label>
+                        @endif
                     </div>
                 </div>
             </div>
