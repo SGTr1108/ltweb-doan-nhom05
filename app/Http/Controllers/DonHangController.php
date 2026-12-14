@@ -78,6 +78,7 @@ class DonHangController extends Controller
             'khu_ky_tuc_xa_id' => ['nullable', 'integer', 'required_if:hinh_thuc_nhan_hang,giao_ky_tuc_xa'],
             'phuong_thuc_thanh_toan' => ['required', Rule::in([
                 PhuongThucThanhToan::COD->value,
+                ...(\App\Services\SePay::enabled() ? [PhuongThucThanhToan::VIETQR->value] : []),
                 ...(config('momo.enabled') ? [PhuongThucThanhToan::MOMO->value] : []),
             ])],
             'ghi_chu_khach_hang' => ['nullable', 'string', 'max:500'],
@@ -126,6 +127,20 @@ class DonHangController extends Controller
 
         return redirect()->route('dat-hang.ket-qua', ['ma' => $order->ma_don_hang])
             ->with('success', 'Đặt hàng thành công!');
+    }
+
+    public function payment(Request $request, string $ma): \Illuminate\Http\JsonResponse
+    {
+        $order = DonHang::where('user_id', $request->user()->id)
+            ->where('ma_don_hang', $ma)->where('phuong_thuc_thanh_toan', 'vietqr')->firstOrFail();
+
+        return response()->json([
+            'pending' => $order->trang_thai->value === 'cho_xac_nhan'
+                && $order->trang_thai_thanh_toan->value === 'chua_thanh_toan',
+            'paid' => $order->trang_thai_thanh_toan->value === 'da_thanh_toan',
+            'cancelled' => $order->trang_thai->value === 'da_huy',
+            'checkout' => \App\Services\SePay::enabled(),
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     // PG10: GET /dat-hang/ket-qua/{ma}

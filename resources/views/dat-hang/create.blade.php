@@ -171,7 +171,11 @@
                 </div>
                 <div class="card-body">
                     @php
-                        $selectedPay = config('momo.enabled') ? old('phuong_thuc_thanh_toan', 'cod') : 'cod';
+                        $qr = \App\Services\SePay::enabled();
+                        $selectedPay = old('phuong_thuc_thanh_toan', 'cod');
+                        if (! ($selectedPay === 'vietqr' && $qr) && ! ($selectedPay === 'momo' && config('momo.enabled'))) {
+                            $selectedPay = 'cod';
+                        }
                     @endphp
                     <div class="d-flex flex-column gap-2">
                         <label class="border rounded p-3 d-flex align-items-start gap-2">
@@ -186,6 +190,15 @@
                             </div>
                         </label>
 
+                        @if($qr)
+                            <label class="border rounded p-3 d-flex align-items-start gap-2">
+                                <input type="radio" class="form-check-input mt-1" name="phuong_thuc_thanh_toan"
+                                       value="vietqr" @checked($selectedPay === 'vietqr')>
+                                <span><strong class="d-block">Chuyển khoản VietQR · MB Bank</strong>
+                                    <small class="text-muted">Quét mã sau khi đặt hàng. Trạng thái tự cập nhật khi nhận được tiền.</small>
+                                </span>
+                            </label>
+                        @endif
                         @if(config('momo.enabled'))
                         <label class="border rounded p-3 d-flex align-items-start gap-2">
                             <input type="radio"

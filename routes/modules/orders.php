@@ -28,6 +28,8 @@ Route::middleware(['auth', 'active', 'customer'])->group(function (): void {
     Route::get('/don-hang', [DonHangController::class, 'index'])
         ->name('don-hang.index');
 
+    Route::get('/don-hang/{ma}/thanh-toan', [DonHangController::class, 'payment'])->name('don-hang.payment');
+
     Route::get('/don-hang/{ma}', [DonHangController::class, 'show'])
         ->name('don-hang.show');
 

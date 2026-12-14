@@ -3,6 +3,7 @@
 @section('title', 'Chi tiết đơn hàng ' . $donHang->ma_don_hang)
 
 @section('content')
+@include('dat-hang.vietqr')
 @php
     $statusLabels = [
         'cho_xac_nhan' => 'Chờ xác nhận',
@@ -131,7 +132,7 @@
                 </div>
                 <div class="d-flex justify-content-between mb-3">
                     <span class="text-muted">Trạng thái:</span>
-                    <strong>{{ $payStatusLabels[$donHang->trang_thai_thanh_toan->value] ?? $donHang->trang_thai_thanh_toan->value }}</strong>
+                    <strong data-payment-label>{{ $payStatusLabels[$donHang->trang_thai_thanh_toan->value] ?? $donHang->trang_thai_thanh_toan->value }}</strong>
                 </div>
                 <hr>
                 <div class="d-flex justify-content-between mb-2">

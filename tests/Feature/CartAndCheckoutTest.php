@@ -367,6 +367,147 @@ class CartAndCheckoutTest extends TestCase
         $this->assertDatabaseHas('don_hang', ['phuong_thuc_thanh_toan' => 'cod', 'user_id' => $this->customer->id]);
     }
 
+    private function enableQr(): void
+    {
+        config(['momo.enabled' => false, 'sepay.enabled' => true, 'sepay.webhook_enabled' => true, 'sepay.account' => '00123456', 'sepay.secret' => 'test-only']);
+    }
+
+    private function notifyQr(DonHang $order, array $changes = [], int $offset = 0, string $suffix = '')
+    {
+        $raw = json_encode($changes + [
+            'id' => 101, 'gateway' => 'MBBank', 'accountNumber' => '00123456',
+            'transferType' => 'in', 'transferAmount' => 110001, 'content' => $order->ma_don_hang,
+        ], JSON_PRETTY_PRINT);
+        $time = time() + $offset;
+
+        return $this->call('POST', '/api/webhooks/sepay', [], [], [], [
+            'CONTENT_TYPE' => 'application/json', 'HTTP_X_SEPAY_TIMESTAMP' => (string) $time,
+            'HTTP_X_SEPAY_SIGNATURE' => 'sha256='.hash_hmac('sha256', "$time.$raw", 'test-only'),
+        ], $raw.$suffix);
+    }
+
+    public function test_vietqr_checkout_receipt_and_retries(): void
+    {
+        $this->enableQr();
+        $payload = $this->basket('vietqr');
+        $this->get('/dat-hang')->assertOk()->assertSee('value="vietqr"', false)->assertDontSee('value="momo"', false);
+        $this->post('/dat-hang/xac-nhan', $payload)->assertOk();
+        $this->post('/dat-hang', $payload)->assertRedirect();
+        $order = DonHang::sole();
+        $this->assertSame('vietqr', $order->phuong_thuc_thanh_toan->value);
+        $path = '/dat-hang/ket-qua/'.$order->ma_don_hang;
+        $this->get($path)->assertOk()->assertSee('amount=110001')->assertSee('des='.$order->ma_don_hang)->assertSee('acc=00123456');
+        $status = '/don-hang/'.$order->ma_don_hang.'/thanh-toan';
+        $this->getJson($status)->assertOk()->assertJson(['pending' => true]);
+        session()->flush();
+        $this->actingAs($this->otherCustomer)->getJson($status)->assertNotFound();
+        $this->getJson($path)->assertNotFound();
+        session()->flush();
+        $this->actingAs($this->customer)->get('/admin')->assertForbidden();
+        $this->notifyQr($order, ['content' => 'MB '.$order->ma_don_hang.' TEST', 'code' => $order->ma_don_hang])
+            ->assertOk()->assertJson(['success' => true]);
+        $this->notifyQr($order)->assertOk();
+        $this->notifyQr($order, ['id' => 102])->assertOk();
+        $this->assertDatabaseCount('giao_dich_thanh_toan', 1);
+        $this->assertDatabaseCount('sepay_events', 2);
+        $this->assertDatabaseHas('sepay_events', ['id' => 102, 'outcome' => 'already_paid']);
+        $this->assertSame('da_thanh_toan', $order->refresh()->trang_thai_thanh_toan->value);
+        $this->assertSame('cho_xac_nhan', $order->trang_thai->value);
+        $this->assertSame(3, SanPham::sole()->so_luong_ton);
+        $this->get($path)->assertOk()->assertDontSee('vietqr.app')->assertSee('Đã nhận thanh toán VietQR');
+        $this->get('/don-hang/'.$order->ma_don_hang)->assertOk()->assertSee('Đã nhận thanh toán VietQR');
+        $this->getJson($status)->assertOk()->assertJson(['pending' => false]);
+        session()->flush();
+        $this->actingAs($this->admin)->get('/admin')->assertOk();
+        $this->get('/admin/don-hang/'.$order->id)->assertOk()->assertSee('VIETQR');
+    }
+
+    public function test_vietqr_rejects_invalid_and_records_exceptions(): void
+    {
+        $this->enableQr();
+        $o = $this->placed('vietqr');
+        $this->notifyQr($o, [], 0, ' ')->assertUnauthorized();
+        $this->notifyQr($o, [], -301)->assertUnauthorized();
+        $this->notifyQr($o, [], 301)->assertUnauthorized();
+        $this->assertDatabaseCount('sepay_events', 0);
+        foreach ([
+            ['transferType' => 'out'], ['transferAmount' => 110000], ['accountNumber' => '123456'],
+            ['gateway' => 'Other'], ['content' => 'DH000000ABCDEF'], ['content' => $o->ma_don_hang.'X'],
+            ['code' => 'DH000000ABCDEF'], ['content' => $o->ma_don_hang.' DH000000ABCDEF'],
+        ] as $i => $bad) {
+            $this->notifyQr($o, $bad + ['id' => 200 + $i])->assertOk();
+        }
+        $this->assertDatabaseCount('sepay_events', 8);
+        foreach (['not_incoming', 'amount_mismatch', 'wrong_account', 'wrong_bank', 'unknown_order',
+            'invalid_reference', 'invalid_reference', 'invalid_reference'] as $i => $reason) {
+            $this->assertDatabaseHas('sepay_events', ['id' => 200 + $i, 'outcome' => $reason]);
+        }
+        $this->assertSame('chua_thanh_toan', $o->refresh()->trang_thai_thanh_toan->value);
+        app(DonHangService::class)->khachHuyDon($o, $this->customer, 'Cancel');
+        $this->notifyQr($o)->assertOk();
+        $this->assertDatabaseHas('sepay_events', ['outcome' => 'cancelled']);
+        $this->assertDatabaseCount('giao_dich_thanh_toan', 0);
+        config(['sepay.webhook_enabled' => false]);
+        $this->notifyQr($o)->assertNotFound();
+    }
+
+    public function test_vietqr_checkout_off_still_accepts_signed_pending_payments(): void
+    {
+        $this->enableQr();
+        $o = $this->placed('vietqr');
+        $url = '/don-hang/'.$o->ma_don_hang.'/thanh-toan';
+        config(['sepay.enabled' => false]);
+        $this->get('/don-hang/'.$o->ma_don_hang)->assertOk()->assertSee('data-vietqr')->assertDontSee('vietqr.app');
+        $this->getJson($url)->assertJson(['pending' => true, 'paid' => false]);
+        $this->notifyQr($o, [], 0, ' ')->assertUnauthorized();
+        $this->notifyQr($o)->assertOk();
+        $this->notifyQr($o)->assertOk();
+        $this->getJson($url)->assertJson(['pending' => false, 'paid' => true]);
+        $this->assertDatabaseCount('giao_dich_thanh_toan', 1);
+    }
+
+    public function test_vietqr_cannot_settle_a_cod_order(): void
+    {
+        $this->enableQr();
+        $order = $this->placed('cod');
+        $this->notifyQr($order)->assertOk();
+        $this->assertDatabaseHas('sepay_events', ['outcome' => 'wrong_method']);
+        $this->assertSame('chua_thanh_toan', $order->refresh()->trang_thai_thanh_toan->value);
+        $this->assertDatabaseCount('giao_dich_thanh_toan', 0);
+    }
+
+    public function test_vietqr_paid_cancellation_is_manual_only(): void
+    {
+        $this->enableQr();
+        $o = $this->placed('vietqr');
+        $this->notifyQr($o)->assertOk();
+        app(DonHangService::class)->khachHuyDon($o, $this->customer, 'Cancel');
+        $this->assertDatabaseHas('hoan_tien', ['ma_ket_qua' => 'SEPAY_MANUAL', 'trang_thai' => 'can_doi_soat']);
+        $this->assertSame(4, SanPham::sole()->so_luong_ton);
+    }
+
+    public function test_vietqr_disabled_or_incomplete_config_fails_closed(): void
+    {
+        $this->enableQr();
+        $payload = $this->basket('vietqr');
+        foreach (['sepay.enabled' => false, 'sepay.secret' => '', 'sepay.account' => '', 'sepay.bank' => 'Other'] as $key => $value) {
+            $original = config($key);
+            config([$key => $value]);
+            $this->get('/dat-hang')->assertOk()->assertDontSee('value="vietqr"', false);
+            $this->postJson('/dat-hang', $payload)->assertUnprocessable();
+            config([$key => $original]);
+        }
+        $this->assertDatabaseCount('don_hang', 0);
+    }
+
+    public function test_unpaid_vietqr_cannot_prepare(): void
+    {
+        $this->enableQr();
+        $o = $this->placed('vietqr');
+        $this->expectException(BusinessException::class);
+        app(DonHangServiceInterface::class)->chuyenTrangThai($o, TrangThaiDonHang::DANG_CHUAN_BI, $this->admin, null, 'prepare');
+    }
+
     private function basket(string $method = 'cod'): array
     {
         $sp = $this->createProduct('NEW', 'Book', 110001, 4);

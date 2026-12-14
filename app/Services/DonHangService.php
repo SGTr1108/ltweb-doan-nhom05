@@ -344,6 +344,13 @@ class DonHangService implements DonHangServiceInterface
                 $finalPaymentMethod = PhuongThucThanhToan::KHONG_CAN_THANH_TOAN;
                 $finalPaymentStatus = TrangThaiThanhToan::KHONG_CAN_THANH_TOAN;
                 $paymentExpiry = null;
+            } elseif ($paymentMethodInput === PhuongThucThanhToan::VIETQR) {
+                if (! SePay::enabled()) {
+                    throw new BusinessException('VietQR tạm ngừng.', 'VIETQR_DISABLED', 409);
+                }
+                $finalPaymentMethod = PhuongThucThanhToan::VIETQR;
+                $finalPaymentStatus = TrangThaiThanhToan::CHUA_THANH_TOAN;
+                $paymentExpiry = null;
             } elseif ($paymentMethodInput === PhuongThucThanhToan::MOMO) {
                 $finalPaymentMethod = PhuongThucThanhToan::MOMO;
                 $finalPaymentStatus = TrangThaiThanhToan::CHUA_THANH_TOAN;
@@ -412,7 +419,7 @@ class DonHangService implements DonHangServiceInterface
 
             // 6. Ghi nhận sử dụng mã giảm giá (tuân thủ chk_sdm_du_lieu_trang_thai)
             $now = now();
-            $isMoMoPending = $finalPaymentMethod === PhuongThucThanhToan::MOMO;
+            $pendingPayment = in_array($finalPaymentMethod, [PhuongThucThanhToan::MOMO, PhuongThucThanhToan::VIETQR], true);
 
             foreach ($couponSnapshots as $snap) {
                 /** @var MaGiamGia $coupon */
@@ -445,7 +452,7 @@ class DonHangService implements DonHangServiceInterface
 
                 $suDung->don_hang_id = $order->id;
                 $suDung->giu_cho_at = $now;
-                if ($isMoMoPending) {
+                if ($pendingPayment) {
                     $suDung->trang_thai = TrangThaiSuDungMa::GIU_CHO;
                     $suDung->su_dung_at = null;
                     $suDung->giai_phong_at = null;
@@ -691,6 +698,13 @@ class DonHangService implements DonHangServiceInterface
                 || ($new === TrangThaiDonHang::DANG_GIAO && $pickup)
                 || ($new === TrangThaiDonHang::HOAN_TAT && ($pickup !== ($old === TrangThaiDonHang::SAN_SANG)))) {
                 throw new BusinessException('Kiểm tra trạng thái, hình thức nhận và lý do hủy.', 'INVALID_STATUS_TRANSITION', 409);
+            }
+            if ($new !== TrangThaiDonHang::DA_HUY && $locked->phuong_thuc_thanh_toan === PhuongThucThanhToan::VIETQR
+                && ($locked->trang_thai_thanh_toan !== TrangThaiThanhToan::DA_THANH_TOAN
+                    || ! $locked->giaoDichThanhToans()->whereKey($locked->giao_dich_duoc_chap_nhan_id)
+                        ->where('phuong_thuc', 'vietqr')->where('trang_thai', 'thanh_cong')
+                        ->where('so_tien_thuc_thu', $locked->tong_thanh_toan)->whereNotNull('xac_minh_luc')->exists())) {
+                throw new BusinessException('Chưa xác minh VietQR.', 'PAYMENT_NOT_COMPLETED', 409);
             }
             if ($new !== TrangThaiDonHang::DA_HUY && $locked->phuong_thuc_thanh_toan === PhuongThucThanhToan::MOMO
                 && ($locked->trang_thai_thanh_toan !== TrangThaiThanhToan::DA_THANH_TOAN ||

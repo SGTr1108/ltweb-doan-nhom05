@@ -59,7 +59,7 @@ class SecurityHeaders
                     "default-src 'self'",
                     "script-src 'self'",
                     "style-src 'self' 'unsafe-inline'",
-                    "img-src 'self' data: blob:",
+                    "img-src 'self' data: blob:".(\App\Services\SePay::enabled() ? ' https://vietqr.app' : ''),
                     "font-src 'self'",
                     "connect-src 'self'",
                     "object-src 'none'",

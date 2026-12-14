@@ -83,7 +83,7 @@
                     <p class="mb-1"><strong>Hình thức:</strong> {{ $donHang->hinh_thuc_nhan_hang->value }}</p>
                     <p class="mb-1"><strong>Địa chỉ:</strong> {{ $donHang->dia_chi_nhan_snapshot }}</p>
                     <p class="mb-1"><strong>Trạng thái đơn:</strong> <x-status-badge :status="$donHang->trang_thai" /></p>
-                    <p class="mb-0"><strong>Thanh toán:</strong> <x-status-badge :status="$donHang->trang_thai_thanh_toan" /></p>
+                    <p class="mb-0"><strong>Thanh toán ({{ strtoupper($donHang->phuong_thuc_thanh_toan->value) }}):</strong> <x-status-badge :status="$donHang->trang_thai_thanh_toan" /></p>
                 </div>
             </div>
 
