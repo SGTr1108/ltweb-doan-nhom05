@@ -119,3 +119,51 @@ if (document.querySelector('canvas[data-revenue]')) {
         .then(({ default: Chart }) => initRevenueCharts(document, Chart))
         .catch(() => console.warn('Không tải được biểu đồ. Xem bảng doanh thu bên dưới.'));
 }
+
+const qrPanel = document.querySelector('[data-vietqr]');
+if (qrPanel) {
+    function showStatus(message, style) {
+        qrPanel.className = 'alert alert-' + style;
+        qrPanel.textContent = message;
+    }
+
+    async function pollPayment() {
+        if (!document.hidden) {
+            try {
+                const response = await fetch(qrPanel.dataset.vietqr, {
+                    headers: { Accept: 'application/json' },
+                    cache: 'no-store',
+                });
+                if ([401, 403, 404].includes(response.status)) {
+                    showStatus('Không thể kiểm tra đơn. Vui lòng đăng nhập lại.', 'warning');
+                    return;
+                }
+                if (response.ok) {
+                    const state = await response.json();
+                    if (state.cancelled) {
+                        showStatus('Đơn đã hủy. Vui lòng không chuyển tiền.', 'warning');
+                        return;
+                    }
+                    if (state.paid === true) {
+                        showStatus('Thanh toán thành công', 'success');
+                        document.querySelectorAll('[data-payment-label]').forEach(label => {
+                            label.textContent = 'Đã thanh toán';
+                        });
+                        return;
+                    }
+                    if (!state.pending) {
+                        showStatus('Vui lòng kiểm tra lại trạng thái đơn hàng.', 'warning');
+                        return;
+                    }
+                    if (!state.checkout) {
+                        showStatus('VietQR tạm ngừng. Vẫn đang kiểm tra thanh toán.', 'warning');
+                    }
+                }
+            } catch {
+                // Retry read-only checks after a network interruption.
+            }
+        }
+        window.setTimeout(pollPayment, 2500);
+    }
+    window.setTimeout(pollPayment, 2500);
+}

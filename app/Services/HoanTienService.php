@@ -81,8 +81,9 @@ final class HoanTienService implements HoanTienServiceInterface
             }
             abort_if($amount > $remaining, 409);
             // Keep out-of-range abnormal receipts for manual review, never issue an invalid POST.
-            $manual = $amount < 1000 || $amount > 50000000;
-            abort_if($manual && $reason->type === 'huy_don', 422);
+            $bankTransfer = $receipt->phuong_thuc === PhuongThucThanhToan::VIETQR;
+            $manual = $bankTransfer || $amount < 1000 || $amount > 50000000;
+            abort_if(! $bankTransfer && $manual && $reason->type === 'huy_don', 422);
             $attributes = [
                 'giao_dich_thanh_toan_id' => $receipt->id,
                 'ma_hoan_tien' => (string) Str::uuid(), 'ma_yeu_cau' => (string) Str::uuid(),
@@ -90,7 +91,7 @@ final class HoanTienService implements HoanTienServiceInterface
                 'loai_ly_do' => $reason->type, 'ly_do' => $reason->description,
                 'nguoi_yeu_cau_id' => $actor?->id, 'yeu_cau_luc' => now(),
                 'trang_thai' => $manual ? Status::CAN_DOI_SOAT : Status::CHO_XU_LY,
-                'ma_ket_qua' => $manual ? 'OUTSIDE_GATEWAY_LIMITS' : null,
+                'ma_ket_qua' => $bankTransfer ? 'SEPAY_MANUAL' : ($manual ? 'OUTSIDE_GATEWAY_LIMITS' : null),
             ];
             try {
                 $refund = HoanTien::forceCreate($attributes);
@@ -114,6 +115,14 @@ final class HoanTienService implements HoanTienServiceInterface
 
     private function eligible(DonHang $order, Receipt $receipt, string $reason): bool
     {
+        if ($order->phuong_thuc_thanh_toan === PhuongThucThanhToan::VIETQR) {
+            return $reason === 'huy_don' && $order->trang_thai === TrangThaiDonHang::DA_HUY
+                && $receipt->phuong_thuc === PhuongThucThanhToan::VIETQR
+                && $receipt->trang_thai === TrangThaiGiaoDich::THANH_CONG
+                && $receipt->nguon_xac_minh === 'sepay' && $receipt->xac_minh_luc
+                && $receipt->so_tien_thuc_thu === $order->tong_thanh_toan
+                && $order->giao_dich_duoc_chap_nhan_id === $receipt->id;
+        }
         if ($order->phuong_thuc_thanh_toan !== PhuongThucThanhToan::MOMO
             || $receipt->phuong_thuc !== PhuongThucThanhToan::MOMO
             || ! $receipt->xac_minh_luc || ! $receipt->thanh_cong_luc || $receipt->so_tien_thuc_thu <= 0
@@ -143,7 +152,8 @@ final class HoanTienService implements HoanTienServiceInterface
             return;
         }
         $claim = $this->locked($id, function (DonHang $order, Receipt $receipt, HoanTien $refund) {
-            if (! $this->eligible($order, $receipt, $refund->loai_ly_do)
+            if ($receipt->phuong_thuc !== PhuongThucThanhToan::MOMO
+                || ! $this->eligible($order, $receipt, $refund->loai_ly_do)
                 || $refund->so_tien_yeu_cau > $receipt->so_tien_thuc_thu
                 || $refund->so_tien_yeu_cau < 1000 || $refund->so_tien_yeu_cau > 50000000) {
                 return null;

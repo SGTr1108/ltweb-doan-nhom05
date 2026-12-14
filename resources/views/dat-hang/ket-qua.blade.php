@@ -49,11 +49,21 @@
                         </div>
                         <div class="col-sm-6">
                             <span class="text-muted">Trạng thái thanh toán:</span>
-                            <strong class="d-block">{{ $donHang->trang_thai_thanh_toan->value }}</strong>
+                            <strong data-payment-label class="d-block">{{ match ($donHang->trang_thai_thanh_toan->value) {
+                                'chua_thanh_toan' => 'Chưa thanh toán',
+                                'da_thanh_toan' => 'Đã thanh toán',
+                                'cho_hoan_tien' => 'Chờ hoàn tiền',
+                                'da_hoan_tien' => 'Đã hoàn tiền',
+                                'dang_xu_ly' => 'Đang xử lý',
+                                'that_bai' => 'Thanh toán thất bại',
+                                'khong_can_thanh_toan' => 'Không cần thanh toán',
+                                default => $donHang->trang_thai_thanh_toan->value,
+                            } }}</strong>
                         </div>
                     </div>
                 </div>
 
+                @include('dat-hang.vietqr')
                 <div class="d-flex flex-wrap justify-content-center gap-2">
                     <a href="{{ route('don-hang.show', ['ma' => $donHang->ma_don_hang]) }}" class="btn btn-primary px-4">
                         Xem chi tiết đơn hàng
